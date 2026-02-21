@@ -24,7 +24,17 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSuccess }) => {
     setError('');
     setIsSubmitting(true);
 
-    if (!formData.name || !formData.studentId || !formData.cfHandle || !formData.vjudgeHandle) {
+    const normalizedData = {
+      ...formData,
+      name: formData.name.trim(),
+      studentId: formData.studentId.trim(),
+      cfHandle: formData.cfHandle.trim(),
+      vjudgeHandle: formData.vjudgeHandle.trim(),
+      department: formData.department.trim(),
+      session: formData.session.trim()
+    };
+
+    if (!normalizedData.name || !normalizedData.studentId || !normalizedData.cfHandle || !normalizedData.vjudgeHandle) {
       setError('Please fill in all required fields.');
       setIsSubmitting(false);
       return;
@@ -32,23 +42,27 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSuccess }) => {
 
     try {
       // Step 1: Verify Codeforces Handle
-      const cfUser = await fetchCFUserInfo(formData.cfHandle);
+      const cfUser = await fetchCFUserInfo(normalizedData.cfHandle);
       if (!cfUser) {
-        setError(`Codeforces handle "${formData.cfHandle}" not found. Please check and try again.`);
+        setError(`Codeforces handle "${normalizedData.cfHandle}" not found. Please check and try again.`);
         setIsSubmitting(false);
         return;
       }
 
       // Step 2: Verify VJudge Handle
-      const vjudgeStatus = await checkVJudgeHandleExists(formData.vjudgeHandle);
-      if (vjudgeStatus === 'not_found') {
-        setError(`VJudge handle "${formData.vjudgeHandle}" not found. Please check and try again.`);
+      const vjudgeStatus = await checkVJudgeHandleExists(normalizedData.vjudgeHandle);
+      if (vjudgeStatus !== 'exists') {
+        if (vjudgeStatus === 'not_found') {
+          setError(`VJudge handle "${normalizedData.vjudgeHandle}" not found. Please check and try again.`);
+        } else {
+          setError('Could not verify the VJudge handle right now. Please try again in a moment.');
+        }
         setIsSubmitting(false);
         return;
       }
 
       // Step 3: Send join request for admin approval
-      requestMember(formData, cfUser);
+      requestMember(normalizedData, cfUser);
       onSuccess();
     } catch (err) {
       setError('Registration failed. Please check your connection.');
