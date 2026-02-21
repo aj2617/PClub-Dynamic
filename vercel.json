@@ -1,0 +1,16 @@
+{
+  "rewrites": [
+    {
+      "source": "/api/cf/:path*",
+      "destination": "https://codeforces.com/api/:path*"
+    },
+    {
+      "source": "/api/vjudge/:path*",
+      "destination": "https://vjudge.net/:path*"
+    },
+    {
+      "source": "/:path*",
+      "destination": "/index.html"
+    }
+  ]
+}

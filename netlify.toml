@@ -1,0 +1,20 @@
+[build]
+  command = "npm run check"
+  publish = "dist"
+
+[[redirects]]
+  from = "/api/cf/*"
+  to = "https://codeforces.com/api/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/vjudge/*"
+  to = "https://vjudge.net/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
