@@ -18,10 +18,12 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSuccess }) => {
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [warning, setWarning] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setWarning('');
     setIsSubmitting(true);
 
     const normalizedData = {
@@ -51,14 +53,13 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSuccess }) => {
 
       // Step 2: Verify VJudge Handle
       const vjudgeStatus = await checkVJudgeHandleExists(normalizedData.vjudgeHandle);
-      if (vjudgeStatus !== 'exists') {
-        if (vjudgeStatus === 'not_found') {
-          setError(`VJudge handle "${normalizedData.vjudgeHandle}" not found. Please check and try again.`);
-        } else {
-          setError('Could not verify the VJudge handle right now. Please try again in a moment.');
-        }
+      if (vjudgeStatus === 'not_found') {
+        setError(`VJudge handle "${normalizedData.vjudgeHandle}" not found. Please check and try again.`);
         setIsSubmitting(false);
         return;
+      }
+      if (vjudgeStatus === 'unverifiable') {
+        setWarning('VJudge is temporarily unavailable. Request submitted, but handle will need admin verification.');
       }
 
       // Step 3: Send join request for admin approval
@@ -153,6 +154,15 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSuccess }) => {
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
           {error}
+        </div>
+      )}
+
+      {warning && (
+        <div className="bg-amber-500/10 border border-amber-500/20 text-amber-300 px-4 py-3 rounded-xl text-sm font-medium flex items-center">
+          <svg className="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 16h-1v-4h-1m1-4h.01M12 22C6.477 22 2 17.523 2 12S6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z" />
+          </svg>
+          {warning}
         </div>
       )}
 
