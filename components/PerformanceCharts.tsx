@@ -1,20 +1,49 @@
 
-import React, { useEffect, useState } from 'react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, ReferenceLine, LineChart, Line } from 'recharts';
+import React, { useEffect, useRef, useState } from 'react';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine, LineChart, Line } from 'recharts';
 import { Member } from '../types';
 
 interface ChartsProps {
   members: Member[];
 }
 
-const PerformanceCharts: React.FC<ChartsProps> = ({ members }) => {
-  const [chartsReady, setChartsReady] = useState(false);
+interface MeasuredChartProps {
+  className?: string;
+  fallbackMinHeight: number;
+  children: (size: { width: number; height: number }) => React.ReactNode;
+}
+
+const MeasuredChart: React.FC<MeasuredChartProps> = ({ className, fallbackMinHeight, children }) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
-    const frame = requestAnimationFrame(() => setChartsReady(true));
-    return () => cancelAnimationFrame(frame);
+    const el = containerRef.current;
+    if (!el) return;
+
+    const updateSize = () => {
+      const rect = el.getBoundingClientRect();
+      const width = Math.floor(rect.width);
+      const height = Math.floor(rect.height);
+      if (width > 0 && height > 0) {
+        setSize({ width, height });
+      }
+    };
+
+    updateSize();
+    const observer = new ResizeObserver(updateSize);
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
 
+  return (
+    <div ref={containerRef} className={className} style={{ minHeight: fallbackMinHeight }}>
+      {size.width > 0 && size.height > 0 ? children(size) : null}
+    </div>
+  );
+};
+
+const PerformanceCharts: React.FC<ChartsProps> = ({ members }) => {
   const chartData = members.map(m => ({
     name: m.cfHandle,
     rating: m.rating,
@@ -51,43 +80,41 @@ const PerformanceCharts: React.FC<ChartsProps> = ({ members }) => {
             Avg Current: <span className="font-black text-cyan-300">{averageRating}</span>
           </div>
         </div>
-        <div className="h-[300px] w-full">
-          {chartsReady ? (
-            <ResponsiveContainer width="100%" height="100%" minWidth={280} minHeight={260}>
-              <BarChart data={chartData}>
-                <defs>
-                  <linearGradient id="ratingGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#a78bfa" />
-                    <stop offset="100%" stopColor="#7c3aed" />
-                  </linearGradient>
-                  <linearGradient id="maxRatingGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#34d399" />
-                    <stop offset="100%" stopColor="#059669" />
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
-                <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
-                <YAxis
-                  domain={[0, yRatingUpperBound]}
-                  stroke="#94a3b8"
-                  fontSize={11}
-                  tickLine={false}
-                  axisLine={false}
-                />
-                <Tooltip
-                  contentStyle={{ backgroundColor: '#1e293b', border: 'none', borderRadius: '8px', color: '#f8fafc' }}
-                  itemStyle={{ color: '#bae6fd' }}
-                  labelStyle={{ color: '#e2e8f0' }}
-                  cursor={{ fill: 'transparent' }}
-                />
-                <Legend wrapperStyle={{ fontSize: '11px', color: '#cbd5e1' }} />
-                <ReferenceLine y={averageRating} stroke="#93c5fd" strokeDasharray="6 4" />
-                <Bar dataKey="rating" name="Current" fill="url(#ratingGradient)" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="maxRating" name="Max" fill="url(#maxRatingGradient)" radius={[6, 6, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          ) : null}
-        </div>
+        <MeasuredChart className="h-[300px] w-full" fallbackMinHeight={260}>
+          {({ width, height }) => (
+            <BarChart width={width} height={height} data={chartData}>
+              <defs>
+                <linearGradient id="ratingGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#a78bfa" />
+                  <stop offset="100%" stopColor="#7c3aed" />
+                </linearGradient>
+                <linearGradient id="maxRatingGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#34d399" />
+                  <stop offset="100%" stopColor="#059669" />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
+              <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
+              <YAxis
+                domain={[0, yRatingUpperBound]}
+                stroke="#94a3b8"
+                fontSize={11}
+                tickLine={false}
+                axisLine={false}
+              />
+              <Tooltip
+                contentStyle={{ backgroundColor: '#1e293b', border: 'none', borderRadius: '8px', color: '#f8fafc' }}
+                itemStyle={{ color: '#bae6fd' }}
+                labelStyle={{ color: '#e2e8f0' }}
+                cursor={{ fill: 'transparent' }}
+              />
+              <Legend wrapperStyle={{ fontSize: '11px', color: '#cbd5e1' }} />
+              <ReferenceLine y={averageRating} stroke="#93c5fd" strokeDasharray="6 4" />
+              <Bar dataKey="rating" name="Current" fill="url(#ratingGradient)" radius={[6, 6, 0, 0]} />
+              <Bar dataKey="maxRating" name="Max" fill="url(#maxRatingGradient)" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          )}
+        </MeasuredChart>
       </div>
 
       <div className="bg-slate-800 border border-slate-700 p-6 rounded-2xl relative overflow-hidden">
@@ -101,9 +128,9 @@ const PerformanceCharts: React.FC<ChartsProps> = ({ members }) => {
           <div style={{ width: `${solvedChartWidth}px` }} className="bg-slate-900/40 border border-slate-700/60 rounded-xl p-2 space-y-3">
             <div className="h-[180px] rounded-lg border border-slate-700/60 bg-slate-900/30 p-2">
               <p className="text-[10px] uppercase tracking-widest font-black text-amber-300 mb-1">Last 7 Days Solved</p>
-              {chartsReady ? (
-                <ResponsiveContainer width="100%" height="100%" minWidth={280} minHeight={140}>
-                  <LineChart data={solved7dData}>
+              <MeasuredChart className="h-full w-full" fallbackMinHeight={140}>
+                {({ width, height }) => (
+                  <LineChart width={width} height={height} data={solved7dData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
                     <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
                     <YAxis stroke="#fbbf24" fontSize={11} tickLine={false} axisLine={false} />
@@ -118,15 +145,15 @@ const PerformanceCharts: React.FC<ChartsProps> = ({ members }) => {
                       activeDot={{ r: 5 }}
                     />
                   </LineChart>
-                </ResponsiveContainer>
-              ) : null}
+                )}
+              </MeasuredChart>
             </div>
 
             <div className="h-[180px] rounded-lg border border-slate-700/60 bg-slate-900/30 p-2">
               <p className="text-[10px] uppercase tracking-widest font-black text-emerald-300 mb-1">Total Solved</p>
-              {chartsReady ? (
-                <ResponsiveContainer width="100%" height="100%" minWidth={280} minHeight={140}>
-                  <LineChart data={totalSolvedData}>
+              <MeasuredChart className="h-full w-full" fallbackMinHeight={140}>
+                {({ width, height }) => (
+                  <LineChart width={width} height={height} data={totalSolvedData}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
                     <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
                     <YAxis stroke="#34d399" fontSize={11} tickLine={false} axisLine={false} />
@@ -141,8 +168,8 @@ const PerformanceCharts: React.FC<ChartsProps> = ({ members }) => {
                       activeDot={{ r: 5 }}
                     />
                   </LineChart>
-                </ResponsiveContainer>
-              ) : null}
+                )}
+              </MeasuredChart>
             </div>
           </div>
         </div>
