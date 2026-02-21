@@ -153,7 +153,7 @@ const Dashboard: React.FC = () => {
   return (
     <div className="space-y-16 animate-in fade-in duration-500">
       {/* Hero Section */}
-      <section className="relative overflow-hidden rounded-[2.5rem] bg-[#0f172a] border border-slate-800 p-8 md:p-16 shadow-2xl">
+      <section className="relative overflow-hidden rounded-3xl md:rounded-[2.5rem] bg-[#0f172a] border border-slate-800 p-5 sm:p-8 md:p-16 shadow-2xl">
         <div className="absolute top-0 right-0 w-96 h-96 bg-emerald-500/10 blur-[120px] -mr-48 -mt-48"></div>
         <div className="absolute bottom-0 left-0 w-96 h-96 bg-blue-500/10 blur-[120px] -ml-48 -mb-48"></div>
         
@@ -162,17 +162,17 @@ const Dashboard: React.FC = () => {
             <div className="inline-flex items-center px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-500 text-[10px] font-black uppercase tracking-widest mb-8">
               JSTU Programming Club{isSyncing ? ' - Syncing Live Stats' : ''}
             </div>
-            <h1 className="text-5xl md:text-7xl font-black text-white mb-8 leading-[1.1] tracking-tight">
+            <h1 className="text-3xl sm:text-4xl md:text-7xl font-black text-white mb-6 md:mb-8 leading-[1.1] tracking-tight">
               Let's build <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-blue-500">problem solving skill</span>
             </h1>
-            <p className="text-lg text-slate-400 mb-10 leading-relaxed max-w-xl">
+            <p className="text-base md:text-lg text-slate-400 mb-8 md:mb-10 leading-relaxed max-w-xl">
               The premier hub for competitive programmers at JSTU. Track your VJudge growth, compare Codeforces stats, and conquer the leaderboards.
             </p>
-            <div className="flex flex-wrap gap-4 justify-center md:justify-start">
-              <Link to="/register" className="bg-emerald-600 hover:bg-emerald-500 text-white px-10 py-5 rounded-2xl font-black text-sm uppercase tracking-widest transition-all shadow-xl shadow-emerald-900/40">
+            <div className="flex flex-col sm:flex-row flex-wrap gap-3 sm:gap-4 justify-center md:justify-start">
+              <Link to="/register" className="w-full sm:w-auto text-center bg-emerald-600 hover:bg-emerald-500 text-white px-7 sm:px-10 py-4 sm:py-5 rounded-2xl font-black text-xs sm:text-sm uppercase tracking-widest transition-all shadow-xl shadow-emerald-900/40">
                 Join Club
               </Link>
-              <Link to="/schedule" className="bg-slate-800 hover:bg-slate-700 text-white px-10 py-5 rounded-2xl font-black text-sm uppercase tracking-widest border border-slate-700 transition-all">
+              <Link to="/schedule" className="w-full sm:w-auto text-center bg-slate-800 hover:bg-slate-700 text-white px-7 sm:px-10 py-4 sm:py-5 rounded-2xl font-black text-xs sm:text-sm uppercase tracking-widest border border-slate-700 transition-all">
                 Propose Contest
               </Link>
             </div>
@@ -203,12 +203,12 @@ const Dashboard: React.FC = () => {
 
       {/* Contest Pulse */}
       <section>
-        <div className="flex items-center justify-between mb-8 px-2">
+        <div className="flex items-center justify-between mb-6 md:mb-8 px-2 gap-3">
           <h2 className="text-2xl font-black text-white flex items-center tracking-tight">
             <span className="w-2 h-8 bg-emerald-500 rounded-full mr-4"></span>
             Contest Pulse
           </h2>
-          <div className="flex items-center space-x-2">
+          <div className="hidden sm:flex items-center space-x-2">
             <span className="w-2 h-2 bg-emerald-500 rounded-full animate-ping"></span>
             <span className="text-[10px] font-black text-slate-500 uppercase tracking-[0.2em]">Live Tracking</span>
           </div>
@@ -216,7 +216,7 @@ const Dashboard: React.FC = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
           {/* Club Battles */}
-          <div className="bg-slate-900/50 border border-slate-800 rounded-3xl p-8">
+          <div className="bg-slate-900/50 border border-slate-800 rounded-3xl p-5 sm:p-6 md:p-8">
             <h3 className="text-lg font-bold text-white flex items-center mb-8">
               <svg className="w-5 h-5 mr-2 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
               Club Battles (VJudge)
@@ -229,15 +229,15 @@ const Dashboard: React.FC = () => {
             ) : (
               <div className="space-y-4">
                 {clubUpcoming.slice(0, 3).map(contest => (
-                  <div key={contest.id} className="bg-slate-950 border border-slate-800 p-5 rounded-2xl flex items-center justify-between group hover:border-blue-500 transition-all">
-                    <div className="flex-1 min-w-0 mr-4">
+                  <div key={contest.id} className="bg-slate-950 border border-slate-800 p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 group hover:border-blue-500 transition-all">
+                    <div className="flex-1 min-w-0 sm:mr-4">
                       <h4 className="text-white font-bold truncate mb-1">{contest.title}</h4>
                       <div className="flex items-center text-[10px] text-slate-500 font-bold uppercase tracking-wider">
                         <svg className="w-3 h-3 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                         {new Date(contest.startTime).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
                       </div>
                     </div>
-                    <a href={contest.vjudgeLink} target="_blank" rel="noreferrer" className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all">
+                    <a href={contest.vjudgeLink} target="_blank" rel="noreferrer" className="w-full sm:w-auto text-center bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all">
                       Join
                     </a>
                   </div>
@@ -247,7 +247,7 @@ const Dashboard: React.FC = () => {
           </div>
 
           {/* Codeforces Reminders */}
-          <div className="bg-slate-900/50 border border-slate-800 rounded-3xl p-8">
+          <div className="bg-slate-900/50 border border-slate-800 rounded-3xl p-5 sm:p-6 md:p-8">
             <h3 className="text-lg font-bold text-white flex items-center mb-8">
               <svg className="w-5 h-5 mr-2 text-red-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
               Next 2 Rounds (Codeforces)
@@ -260,15 +260,15 @@ const Dashboard: React.FC = () => {
             ) : (
               <div className="space-y-4">
                 {cfContests.map(contest => (
-                  <div key={contest.id} className="bg-slate-950 border border-slate-800 p-5 rounded-2xl flex items-center justify-between hover:border-red-500 transition-all">
-                    <div className="flex-1 min-w-0 mr-4">
+                  <div key={contest.id} className="bg-slate-950 border border-slate-800 p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:border-red-500 transition-all">
+                    <div className="flex-1 min-w-0 sm:mr-4">
                       <div className="flex items-center space-x-2 mb-1">
                         {contest.phase === 'CODING' && <span className="px-2 py-0.5 bg-red-600 text-white text-[8px] font-black uppercase rounded-md animate-pulse">Running</span>}
                         <h4 className="text-white font-bold truncate">{contest.name}</h4>
                       </div>
                       <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">{formatTime(contest.startTimeSeconds)}</div>
                     </div>
-                    <a href={`https://codeforces.com/contest/${contest.id}`} target="_blank" rel="noreferrer" className="bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border border-slate-700 transition-all">
+                    <a href={`https://codeforces.com/contest/${contest.id}`} target="_blank" rel="noreferrer" className="w-full sm:w-auto text-center bg-slate-800 text-white px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider border border-slate-700 transition-all">
                       Link
                     </a>
                   </div>
@@ -284,7 +284,7 @@ const Dashboard: React.FC = () => {
         <section className="bg-slate-900/30 border border-slate-800 rounded-[2.5rem] p-8 md:p-12 overflow-hidden relative">
           <div className="absolute top-0 right-0 w-64 h-64 bg-red-500/5 blur-[80px] -mr-32 -mt-32"></div>
           <div className="relative z-10">
-            <div className="flex items-center justify-between mb-8">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-8 gap-3">
               <div>
                 <h2 className="text-2xl font-black text-white">Last Codeforces Battle</h2>
                 <p className="text-slate-500 text-sm mt-1">{recentCFPerformance.contest.name}</p>
@@ -295,7 +295,7 @@ const Dashboard: React.FC = () => {
             </div>
             
             <div className="overflow-x-auto">
-              <table className="w-full text-left">
+              <table className="w-full text-left min-w-[520px]">
                 <thead>
                   <tr className="text-slate-500 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
                     <th className="pb-4">Club Rank</th>
@@ -341,8 +341,8 @@ const RankingsLayout = () => {
 
   return (
     <div className="space-y-8">
-      <h1 className="text-3xl font-black text-white">Rankings</h1>
-      <div className="flex flex-wrap gap-2">
+      <h1 className="text-2xl sm:text-3xl font-black text-white">Rankings</h1>
+      <div className="flex gap-2 overflow-x-auto pb-1">
         <Link to="/rankings/codeforces" className={`px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider border transition-all ${isTabActive('/rankings/codeforces') ? 'bg-blue-600/20 border-blue-500/50 text-blue-200' : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'}`}>Codeforces</Link>
         <Link to="/rankings/vjudge" className={`px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider border transition-all ${isTabActive('/rankings/vjudge') ? 'bg-emerald-600/20 border-emerald-500/50 text-emerald-200' : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'}`}>VJudge Contest Rank</Link>
         <Link to="/rankings/achievements" className={`px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider border transition-all ${isTabActive('/rankings/achievements') ? 'bg-amber-600/20 border-amber-500/50 text-amber-200' : 'bg-slate-900 border-slate-700 text-slate-300 hover:text-white'}`}>Club Achievements</Link>
@@ -374,7 +374,7 @@ const CodeforcesRankingsPage = () => {
       ) : (
         <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
           <div className="overflow-x-auto">
-            <table className="w-full text-left">
+            <table className="w-full text-left min-w-[560px]">
               <thead className="bg-slate-950/50 text-slate-500 text-xs font-bold uppercase tracking-wider">
                 <tr>
                   <th className="px-6 py-4">Club Rank</th>
@@ -508,7 +508,7 @@ const AchievementsRankingsPage = () => {
       ) : (
         <div className="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden shadow-2xl">
           <div className="overflow-x-auto">
-            <table className="w-full text-left min-w-[900px]">
+            <table className="w-full text-left min-w-[760px] md:min-w-[900px]">
               <thead className="bg-slate-950/50 text-slate-500 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
                 <tr>
                   <th className="px-6 py-4">Team Name</th>
@@ -573,19 +573,20 @@ const AchievementsRankingsPage = () => {
 
 const Header: React.FC = () => {
   const location = useLocation();
+  const [mobileOpen, setMobileOpen] = useState(false);
   const isActive = (path: string) =>
     path === '/rankings' ? location.pathname.startsWith('/rankings') : location.pathname === path;
 
   return (
     <header className="sticky top-0 z-40 w-full backdrop-blur-xl bg-[#0f172a]/80 border-b border-slate-800/50">
-      <div className="container mx-auto px-6 h-24 flex items-center justify-between">
+      <div className="container mx-auto px-4 sm:px-6 h-20 sm:h-24 flex items-center justify-between">
         <Link to="/" className="flex items-center space-x-4 group">
           <div className="w-14 h-14 bg-white rounded-2xl flex items-center justify-center group-hover:scale-110 transition-all overflow-hidden shadow-xl p-1.5">
             <Logo className="w-full h-full" />
           </div>
           <div className="flex flex-col">
             <span className="text-xl font-black text-white leading-none tracking-tight">JSTU<span className="text-emerald-500">.club</span></span>
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-1">Programming Club</span>
+            <span className="hidden sm:block text-[10px] font-bold text-slate-500 uppercase tracking-widest mt-1">Programming Club</span>
           </div>
         </Link>
         <nav className="hidden md:flex items-center space-x-2">
@@ -595,7 +596,26 @@ const Header: React.FC = () => {
           <Link to="/committee" className={`px-5 py-2.5 rounded-2xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/committee') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Board</Link>
           <Link to="/admin" className={`px-5 py-2.5 rounded-2xl text-[11px] font-black uppercase tracking-wider border border-slate-800 transition-all ${isActive('/admin') ? 'bg-slate-800 text-emerald-400 border-emerald-500/30' : 'text-slate-500 hover:text-white hover:border-slate-700'}`}>Admin</Link>
         </nav>
+        <button
+          type="button"
+          className="md:hidden inline-flex items-center justify-center w-11 h-11 rounded-xl border border-slate-700 text-slate-300"
+          aria-label="Toggle navigation menu"
+          onClick={() => setMobileOpen((v) => !v)}
+        >
+          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d={mobileOpen ? 'M6 18L18 6M6 6l12 12' : 'M4 6h16M4 12h16M4 18h16'} />
+          </svg>
+        </button>
       </div>
+      {mobileOpen && (
+        <nav className="md:hidden border-t border-slate-800/60 px-4 sm:px-6 py-3 flex flex-col gap-2 bg-[#0f172a]/95">
+          <Link onClick={() => setMobileOpen(false)} to="/" className={`px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Home</Link>
+          <Link onClick={() => setMobileOpen(false)} to="/rankings" className={`px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/rankings') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Rankings</Link>
+          <Link onClick={() => setMobileOpen(false)} to="/members" className={`px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/members') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Members</Link>
+          <Link onClick={() => setMobileOpen(false)} to="/committee" className={`px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/committee') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Board</Link>
+          <Link onClick={() => setMobileOpen(false)} to="/admin" className={`px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider border border-slate-800 transition-all ${isActive('/admin') ? 'bg-slate-800 text-emerald-400 border-emerald-500/30' : 'text-slate-500'}`}>Admin</Link>
+        </nav>
+      )}
     </header>
   );
 };
@@ -628,7 +648,7 @@ const App: React.FC = () => {
     <Router>
       <div className="min-h-screen bg-[#0f172a] selection:bg-emerald-500/30 flex flex-col antialiased">
         <Header />
-        <main className="container mx-auto px-6 py-12 max-w-7xl flex-grow">
+        <main className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 max-w-7xl flex-grow">
           <Routes>
             <Route path="/" element={<Dashboard />} />
             <Route path="/rankings" element={<RankingsLayout />}>
@@ -679,8 +699,8 @@ const MembersPage = () => {
   useEffect(() => { setList(getAllMembers()); }, []);
   return (
     <div className="animate-in fade-in duration-500">
-      <h1 className="text-3xl font-black text-white mb-10">Member Directory</h1>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+      <h1 className="text-2xl sm:text-3xl font-black text-white mb-7 sm:mb-10">Member Directory</h1>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-8">
         {list.map(m => <MemberCard key={m.id} member={m} onClick={() => {}} />)}
       </div>
     </div>
@@ -690,9 +710,9 @@ const MembersPage = () => {
 const RegisterPage = () => {
   const navigate = useNavigate();
   return (
-    <div className="max-w-3xl mx-auto py-12">
-      <div className="bg-slate-900 border border-slate-800 p-10 md:p-16 rounded-[3rem] shadow-2xl">
-        <h1 className="text-3xl font-black text-white mb-10 text-center">Join Club</h1>
+    <div className="max-w-3xl mx-auto py-6 sm:py-12">
+      <div className="bg-slate-900 border border-slate-800 p-5 sm:p-10 md:p-16 rounded-3xl md:rounded-[3rem] shadow-2xl">
+        <h1 className="text-2xl sm:text-3xl font-black text-white mb-7 sm:mb-10 text-center">Join Club</h1>
         <RegistrationForm onSuccess={() => navigate('/members')} />
       </div>
     </div>
@@ -702,9 +722,9 @@ const RegisterPage = () => {
 const SchedulePage = () => {
   const navigate = useNavigate();
   return (
-    <div className="max-w-3xl mx-auto py-12">
-      <div className="bg-slate-900 border border-slate-800 p-10 md:p-16 rounded-[3rem] shadow-2xl">
-        <h1 className="text-3xl font-black text-white mb-10 text-center">Contest Reminder</h1>
+    <div className="max-w-3xl mx-auto py-6 sm:py-12">
+      <div className="bg-slate-900 border border-slate-800 p-5 sm:p-10 md:p-16 rounded-3xl md:rounded-[3rem] shadow-2xl">
+        <h1 className="text-2xl sm:text-3xl font-black text-white mb-7 sm:mb-10 text-center">Contest Reminder</h1>
         <CreateContestForm onSuccess={() => navigate('/')} />
       </div>
     </div>

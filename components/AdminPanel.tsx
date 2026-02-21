@@ -163,10 +163,10 @@ const AdminPanel: React.FC = () => {
     <div className="space-y-10 animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-black text-white">Club Management Console</h1>
+          <h1 className="text-2xl sm:text-3xl font-black text-white">Club Management Console</h1>
           <p className="text-slate-500 text-sm">Administrative oversight and maintenance</p>
         </div>
-        <div className="flex bg-slate-900 p-1 rounded-xl border border-slate-800 flex-wrap">
+        <div className="flex bg-slate-900 p-1 rounded-xl border border-slate-800 flex-wrap gap-1">
           <button 
             onClick={() => setActiveTab('members')}
             className={`px-4 md:px-6 py-2 rounded-lg text-xs md:text-sm font-bold transition-all ${activeTab === 'members' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white'}`}
@@ -241,15 +241,15 @@ const AdminPanel: React.FC = () => {
               <table className="w-full text-left min-w-[600px]">
                 <thead className="bg-slate-950/50 text-slate-500 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
                   <tr>
-                    <th className="px-8 py-5">Member</th>
-                    <th className="px-8 py-5">Handles</th>
-                    <th className="px-8 py-5 text-right">Actions</th>
+                    <th className="px-4 md:px-8 py-4 md:py-5">Member</th>
+                    <th className="px-4 md:px-8 py-4 md:py-5">Handles</th>
+                    <th className="px-4 md:px-8 py-4 md:py-5 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800">
                   {members.map(member => (
                     <tr key={member.id} className="hover:bg-slate-800/30 transition-colors">
-                      <td className="px-8 py-4">
+                      <td className="px-4 md:px-8 py-4">
                         <div className="flex items-center space-x-3">
                           <img src={member.avatar} className="w-10 h-10 rounded-full" alt="" />
                           <div>
@@ -258,14 +258,14 @@ const AdminPanel: React.FC = () => {
                           </div>
                         </div>
                       </td>
-                      <td className="px-8 py-4">
+                      <td className="px-4 md:px-8 py-4">
                         <div className="space-y-0.5">
                           <p className="text-blue-400 text-xs font-mono">CF: {member.cfHandle}</p>
                           <p className="text-emerald-500 text-xs font-mono">VJ: {member.vjudgeHandle}</p>
                           {member.studentId && <p className="text-amber-400 text-xs font-mono">ID: {member.studentId}</p>}
                         </div>
                       </td>
-                      <td className="px-8 py-4 text-right">
+                      <td className="px-4 md:px-8 py-4 text-right">
                         <button 
                           onClick={() => handleDeleteMember(member.id, member.name)}
                           className="text-red-500 hover:text-red-400 text-[10px] font-black uppercase tracking-widest px-4 py-2 bg-red-500/10 rounded-lg border border-red-500/20 hover:bg-red-500/20 transition-all"
@@ -289,7 +289,7 @@ const AdminPanel: React.FC = () => {
             {pendingContests.length === 0 ? (
               <div className="text-slate-500 text-sm">No pending contests</div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
                 {pendingContests.map(contest => (
                   <div key={contest.id} className="bg-slate-950 border border-slate-800 p-6 rounded-2xl relative overflow-hidden">
                     <div className="absolute top-0 left-0 w-1 h-full bg-emerald-600"></div>
@@ -319,7 +319,7 @@ const AdminPanel: React.FC = () => {
             )}
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
             {contests.length === 0 ? (
               <div className="col-span-full py-20 text-center bg-slate-900/50 border border-dashed border-slate-800 rounded-3xl">
                 <p className="text-slate-500 font-medium">No upcoming community contests scheduled</p>
@@ -415,7 +415,7 @@ const AdminPanel: React.FC = () => {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 8h10M7 12h10m-6 4h6M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
               </svg>
             </div>
-            <div className="flex items-center justify-between mb-6">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between mb-6 gap-2">
               <div>
                 <h3 className="text-white font-bold">Home Announcement</h3>
                 <p className="text-slate-500 text-xs">Show a scrolling message on the home page</p>
@@ -563,16 +563,16 @@ const AdminPanel: React.FC = () => {
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-4 pt-2">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-2">
                 {achievementMsg.text && (
                   <p className={`text-xs font-bold ${achievementMsg.type === 'error' ? 'text-red-500' : 'text-emerald-500'}`}>
                     {achievementMsg.text}
                   </p>
                 )}
-                <button
-                  type="submit"
-                  className="ml-auto bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-widest px-6 py-3 rounded-xl transition-all shadow-lg shadow-blue-900/30"
-                >
+                  <button
+                    type="submit"
+                    className="w-full sm:w-auto sm:ml-auto bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-widest px-6 py-3 rounded-xl transition-all shadow-lg shadow-blue-900/30"
+                  >
                   Add Achievement
                 </button>
               </div>
@@ -581,7 +581,7 @@ const AdminPanel: React.FC = () => {
 
           <div className="bg-slate-900 border border-slate-800 rounded-3xl overflow-hidden">
             <div className="overflow-x-auto">
-              <table className="w-full text-left min-w-[860px]">
+              <table className="w-full text-left min-w-[760px] md:min-w-[860px]">
                 <thead className="bg-slate-950/50 text-slate-500 text-[10px] font-black uppercase tracking-widest border-b border-slate-800">
                   <tr>
                     <th className="px-6 py-4">Team</th>
