@@ -1,7 +1,6 @@
-/*
-  Optional global styles.
-  Tailwind is loaded via CDN in index.html, so this file is intentionally minimal.
-*/
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
 html, body {
   margin: 0;

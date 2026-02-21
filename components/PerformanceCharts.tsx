@@ -45,7 +45,7 @@ const PerformanceCharts: React.FC<ChartsProps> = ({ members }) => {
           </div>
         </div>
         <div className="h-[300px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" minWidth={280} minHeight={260}>
             <BarChart data={chartData}>
               <defs>
                 <linearGradient id="ratingGradient" x1="0" y1="0" x2="0" y2="1">
@@ -92,7 +92,7 @@ const PerformanceCharts: React.FC<ChartsProps> = ({ members }) => {
           <div style={{ width: `${solvedChartWidth}px` }} className="bg-slate-900/40 border border-slate-700/60 rounded-xl p-2 space-y-3">
             <div className="h-[180px] rounded-lg border border-slate-700/60 bg-slate-900/30 p-2">
               <p className="text-[10px] uppercase tracking-widest font-black text-amber-300 mb-1">Last 7 Days Solved</p>
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={280} minHeight={140}>
                 <LineChart data={solved7dData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
                   <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
@@ -113,7 +113,7 @@ const PerformanceCharts: React.FC<ChartsProps> = ({ members }) => {
 
             <div className="h-[180px] rounded-lg border border-slate-700/60 bg-slate-900/30 p-2">
               <p className="text-[10px] uppercase tracking-widest font-black text-emerald-300 mb-1">Total Solved</p>
-              <ResponsiveContainer width="100%" height="100%">
+              <ResponsiveContainer width="100%" height="100%" minWidth={280} minHeight={140}>
                 <LineChart data={totalSolvedData}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
                   <XAxis dataKey="name" stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
