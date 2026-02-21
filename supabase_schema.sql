@@ -57,6 +57,8 @@ create table if not exists public.achievements (
   contest text not null,
   platform text not null check (platform in ('ICPC', 'NCPC', 'IUPC')),
   position text not null,
+  topPercent numeric,
+  totalParticipants integer,
   year integer not null,
   createdAt text not null
 );
@@ -77,6 +79,12 @@ alter table if exists public.members
 
 alter table if exists public.pending_members
   add column if not exists studentId text not null default '';
+
+alter table if exists public.achievements
+  add column if not exists topPercent numeric;
+
+alter table if exists public.achievements
+  add column if not exists totalParticipants integer;
 
 alter table public.members enable row level security;
 alter table public.pending_members enable row level security;

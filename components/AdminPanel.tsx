@@ -1,6 +1,6 @@
 
 import React, { useState, useEffect } from 'react';
-import { addAchievement, approveMember, approveUpcomingContest, getAchievements, getAllMembers, getPendingMembers, getPendingUpcomingContests, getUpcomingContests, getAnnouncementSettings, isSupabaseConfigured, rejectMember, rejectUpcomingContest, removeAchievement, removeMember, removeUpcomingContest, syncLocalFromSupabase, updateAdminPassword, updateAnnouncementSettings } from '../services/db';
+import { addAchievement, approveMember, approveUpcomingContest, getAchievements, getAllMembers, getPendingMembers, getPendingUpcomingContests, getUpcomingContests, getAnnouncementSettings, isSupabaseConfigured, rejectMember, rejectUpcomingContest, removeAchievement, removeMember, removeUpcomingContest, syncLocalFromSupabase, updateAchievement, updateAdminPassword, updateAnnouncementSettings } from '../services/db';
 import { Achievement, AchievementPlatform, Member, UpcomingContest } from '../types';
 
 const AdminPanel: React.FC = () => {
@@ -18,6 +18,7 @@ const AdminPanel: React.FC = () => {
   const [position, setPosition] = useState('');
   const [totalParticipants, setTotalParticipants] = useState('');
   const [year, setYear] = useState<number>(new Date().getFullYear());
+  const [editingAchievementId, setEditingAchievementId] = useState<string | null>(null);
   const [achievementMsg, setAchievementMsg] = useState({ text: '', type: '' });
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -110,6 +111,7 @@ const AdminPanel: React.FC = () => {
     setPosition('');
     setTotalParticipants('');
     setYear(new Date().getFullYear());
+    setEditingAchievementId(null);
   };
 
   const handleAddAchievement = (e: React.FormEvent) => {
@@ -126,7 +128,7 @@ const AdminPanel: React.FC = () => {
       return;
     }
 
-    addAchievement({
+    const achievementData = {
       teamName: teamName.trim(),
       members: memberNames.trim(),
       contest: contestName.trim(),
@@ -135,11 +137,36 @@ const AdminPanel: React.FC = () => {
       topPercent: Number(((rank / participants) * 100).toFixed(2)),
       totalParticipants: participants,
       year: Number(year)
-    });
+    };
 
-    setAchievementMsg({ text: 'Achievement added successfully.', type: 'success' });
+    if (editingAchievementId) {
+      const updated = updateAchievement(editingAchievementId, achievementData);
+      if (!updated) {
+        setAchievementMsg({ text: 'Could not update achievement. Please refresh and try again.', type: 'error' });
+        return;
+      }
+      setAchievementMsg({ text: 'Achievement updated successfully.', type: 'success' });
+    } else {
+      addAchievement(achievementData);
+      setAchievementMsg({ text: 'Achievement added successfully.', type: 'success' });
+    }
+
     resetAchievementForm();
     loadData();
+  };
+
+  const handleEditAchievement = (achievement: Achievement) => {
+    setEditingAchievementId(achievement.id);
+    setTeamName(achievement.teamName);
+    setMemberNames(achievement.members);
+    setContestName(achievement.contest);
+    setPlatform(achievement.platform);
+    setPosition(String(achievement.position || ''));
+    setTotalParticipants(achievement.totalParticipants !== undefined ? String(achievement.totalParticipants) : '');
+    setYear(Number(achievement.year));
+    setAchievementMsg({ text: '', type: '' });
+    setActiveTab('achievements');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleDeleteAchievement = (id: string, team: string, contest: string) => {
@@ -463,7 +490,9 @@ const AdminPanel: React.FC = () => {
         <div className="space-y-6">
           <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8">
             <div className="flex items-center justify-between mb-6">
-              <h3 className="text-sm font-black text-white uppercase tracking-widest">Add Team Achievement</h3>
+              <h3 className="text-sm font-black text-white uppercase tracking-widest">
+                {editingAchievementId ? 'Edit Team Achievement' : 'Add Team Achievement'}
+              </h3>
               <span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Official Records</span>
             </div>
 
@@ -569,12 +598,23 @@ const AdminPanel: React.FC = () => {
                     {achievementMsg.text}
                   </p>
                 )}
+                <div className="w-full sm:w-auto sm:ml-auto flex flex-col sm:flex-row gap-2">
+                  {editingAchievementId && (
+                    <button
+                      type="button"
+                      onClick={resetAchievementForm}
+                      className="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 text-slate-200 font-black text-xs uppercase tracking-widest px-6 py-3 rounded-xl transition-all border border-slate-700"
+                    >
+                      Cancel
+                    </button>
+                  )}
                   <button
                     type="submit"
-                    className="w-full sm:w-auto sm:ml-auto bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-widest px-6 py-3 rounded-xl transition-all shadow-lg shadow-blue-900/30"
+                    className="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-widest px-6 py-3 rounded-xl transition-all shadow-lg shadow-blue-900/30"
                   >
-                  Add Achievement
-                </button>
+                    {editingAchievementId ? 'Update Achievement' : 'Add Achievement'}
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -618,12 +658,20 @@ const AdminPanel: React.FC = () => {
                         <td className="px-6 py-4 text-amber-300 font-bold text-sm">{achievement.topPercent !== undefined ? `${achievement.topPercent}%` : '-'}</td>
                         <td className="px-6 py-4 text-slate-400 font-bold">{achievement.year}</td>
                         <td className="px-6 py-4 text-right">
-                          <button
-                            onClick={() => handleDeleteAchievement(achievement.id, achievement.teamName, achievement.contest)}
-                            className="text-red-500 hover:text-red-400 text-[10px] font-black uppercase tracking-widest px-3 py-2 bg-red-500/10 rounded-lg border border-red-500/20 hover:bg-red-500/20 transition-all"
-                          >
-                            Delete
-                          </button>
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              onClick={() => handleEditAchievement(achievement)}
+                              className="text-blue-300 hover:text-blue-200 text-[10px] font-black uppercase tracking-widest px-3 py-2 bg-blue-500/10 rounded-lg border border-blue-500/20 hover:bg-blue-500/20 transition-all"
+                            >
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => handleDeleteAchievement(achievement.id, achievement.teamName, achievement.contest)}
+                              className="text-red-500 hover:text-red-400 text-[10px] font-black uppercase tracking-widest px-3 py-2 bg-red-500/10 rounded-lg border border-red-500/20 hover:bg-red-500/20 transition-all"
+                            >
+                              Delete
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))

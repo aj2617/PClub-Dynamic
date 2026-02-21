@@ -62,6 +62,8 @@ type DbAchievement = {
   contest: string;
   platform: 'ICPC' | 'NCPC' | 'IUPC';
   position: string;
+  toppercent?: number;
+  totalparticipants?: number;
   year: number;
   createdat: string;
 };
@@ -125,6 +127,8 @@ const toDbAchievement = (achievement: Achievement): DbAchievement => ({
   contest: achievement.contest,
   platform: achievement.platform,
   position: achievement.position,
+  toppercent: achievement.topPercent,
+  totalparticipants: achievement.totalParticipants,
   year: achievement.year,
   createdat: achievement.createdAt
 });
@@ -139,6 +143,9 @@ const fromDbAchievement = (row: Partial<DbAchievement> & Record<string, unknown>
   topPercent: row.toppercent !== undefined
     ? Number(row.toppercent)
     : (row.topPercent !== undefined ? Number(row.topPercent) : undefined),
+  totalParticipants: row.totalparticipants !== undefined
+    ? Number(row.totalparticipants)
+    : (row.totalParticipants !== undefined ? Number(row.totalParticipants) : undefined),
   year: Number(row.year || new Date().getFullYear()),
   createdAt: String(row.createdat || row.createdAt || new Date().toISOString())
 });
@@ -332,9 +339,11 @@ export const syncLocalFromSupabase = async (): Promise<boolean> => {
 
     const remoteMembers = membersRows.map(fromDbMember);
     const mergedMembers = mergeById(getStoredMembers(), remoteMembers);
+    const remoteAchievements = achievementRows.map(fromDbAchievement);
+    const mergedAchievements = mergeById(getAchievements(), remoteAchievements);
     writeLocal(MEMBERS_KEY, mergedMembers);
     writeLocal(UPCOMING_KEY, contestRows.map(fromDbUpcomingContest));
-    writeLocal(ACHIEVEMENTS_KEY, achievementRows.map(fromDbAchievement));
+    writeLocal(ACHIEVEMENTS_KEY, mergedAchievements);
 
     const token = getSupabaseAccessToken();
     if (token) {
@@ -558,6 +567,31 @@ export const addAchievement = (
     fireAndForget(upsertRows(TABLE_ACHIEVEMENTS, toDbAchievement(newAchievement), true), 'addAchievement');
   }
   return newAchievement;
+};
+
+export const updateAchievement = (
+  id: string,
+  achievementData: Omit<Achievement, 'id' | 'createdAt'>
+): Achievement | null => {
+  const current = getAchievements();
+  const existing = current.find((a) => a.id === id);
+  if (!existing) return null;
+
+  const updatedAchievement: Achievement = {
+    ...existing,
+    ...achievementData,
+    id: existing.id,
+    createdAt: existing.createdAt
+  };
+
+  const updatedList = current.map((a) => (a.id === id ? updatedAchievement : a));
+  writeLocal(ACHIEVEMENTS_KEY, updatedList);
+
+  if (isSupabaseEnabled()) {
+    fireAndForget(upsertRows(TABLE_ACHIEVEMENTS, toDbAchievement(updatedAchievement), true), 'updateAchievement');
+  }
+
+  return updatedAchievement;
 };
 
 export const removeAchievement = (id: string) => {
