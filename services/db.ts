@@ -203,7 +203,12 @@ const supabaseRequest = async <T>(
   }
 
   if (res.status === 204) return [] as T;
-  return (await res.json()) as T;
+
+  // Some PostgREST responses are successful but intentionally empty
+  // (e.g. Prefer: return=minimal), so JSON parsing would fail.
+  const raw = await res.text();
+  if (!raw.trim()) return [] as T;
+  return JSON.parse(raw) as T;
 };
 
 const upsertRows = async <T>(table: string, rows: T | T[], requireAuth = false) => {
