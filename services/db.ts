@@ -283,6 +283,31 @@ const mergeById = <T extends { id: string }>(localItems: T[], remoteItems: T[]):
   return Array.from(merged.values());
 };
 
+const mergeAchievementsById = (localItems: Achievement[], remoteItems: Achievement[]): Achievement[] => {
+  const localMap = new Map<string, Achievement>();
+  localItems.forEach((item) => localMap.set(item.id, item));
+
+  const merged = new Map<string, Achievement>();
+  localItems.forEach((item) => merged.set(item.id, item));
+
+  remoteItems.forEach((remote) => {
+    const local = localMap.get(remote.id);
+    if (!local) {
+      merged.set(remote.id, remote);
+      return;
+    }
+
+    merged.set(remote.id, {
+      ...local,
+      ...remote,
+      topPercent: remote.topPercent !== undefined ? remote.topPercent : local.topPercent,
+      totalParticipants: remote.totalParticipants !== undefined ? remote.totalParticipants : local.totalParticipants
+    });
+  });
+
+  return Array.from(merged.values());
+};
+
 export const isSupabaseConfigured = (): boolean => isSupabaseEnabled();
 
 export const signInAdminWithSupabase = async (email: string, password: string): Promise<boolean> => {
@@ -340,7 +365,7 @@ export const syncLocalFromSupabase = async (): Promise<boolean> => {
     const remoteMembers = membersRows.map(fromDbMember);
     const mergedMembers = mergeById(getStoredMembers(), remoteMembers);
     const remoteAchievements = achievementRows.map(fromDbAchievement);
-    const mergedAchievements = mergeById(getAchievements(), remoteAchievements);
+    const mergedAchievements = mergeAchievementsById(getAchievements(), remoteAchievements);
     writeLocal(MEMBERS_KEY, mergedMembers);
     writeLocal(UPCOMING_KEY, contestRows.map(fromDbUpcomingContest));
     writeLocal(ACHIEVEMENTS_KEY, mergedAchievements);
