@@ -594,7 +594,6 @@ const Header: React.FC = () => {
           <Link to="/rankings" className={`px-5 py-2.5 rounded-2xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/rankings') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Rankings</Link>
           <Link to="/members" className={`px-5 py-2.5 rounded-2xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/members') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Members</Link>
           <Link to="/committee" className={`px-5 py-2.5 rounded-2xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/committee') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Board</Link>
-          <Link to="/admin" className={`px-5 py-2.5 rounded-2xl text-[11px] font-black uppercase tracking-wider border border-slate-800 transition-all ${isActive('/admin') ? 'bg-slate-800 text-emerald-400 border-emerald-500/30' : 'text-slate-500 hover:text-white hover:border-slate-700'}`}>Admin</Link>
         </nav>
         <button
           type="button"
@@ -613,7 +612,6 @@ const Header: React.FC = () => {
           <Link onClick={() => setMobileOpen(false)} to="/rankings" className={`px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/rankings') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Rankings</Link>
           <Link onClick={() => setMobileOpen(false)} to="/members" className={`px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/members') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Members</Link>
           <Link onClick={() => setMobileOpen(false)} to="/committee" className={`px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/committee') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Board</Link>
-          <Link onClick={() => setMobileOpen(false)} to="/admin" className={`px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider border border-slate-800 transition-all ${isActive('/admin') ? 'bg-slate-800 text-emerald-400 border-emerald-500/30' : 'text-slate-500'}`}>Admin</Link>
         </nav>
       )}
     </header>
