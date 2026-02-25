@@ -15,9 +15,12 @@ const CreateContestForm: React.FC<CreateContestFormProps> = ({ onSuccess }) => {
     durationMinutes: 120,
     createdBy: '',
   });
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError('');
     if (!formData.title || !formData.startTime || !formData.vjudgeLink) return;
 
     const newContest: UpcomingContest = {
@@ -25,8 +28,15 @@ const CreateContestForm: React.FC<CreateContestFormProps> = ({ onSuccess }) => {
       id: crypto.randomUUID(),
     };
 
-    requestUpcomingContest(newContest);
-    onSuccess();
+    setIsSubmitting(true);
+    try {
+      await requestUpcomingContest(newContest);
+      onSuccess();
+    } catch (err) {
+      setError('Could not submit contest request to shared database.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -92,14 +102,21 @@ const CreateContestForm: React.FC<CreateContestFormProps> = ({ onSuccess }) => {
         </div>
       </div>
 
+      {error && (
+        <div className="bg-red-500/10 border border-red-500/20 text-red-400 px-4 py-3 rounded-xl text-sm font-medium">
+          {error}
+        </div>
+      )}
+
       <button
+        disabled={isSubmitting}
         type="submit"
-        className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-4 rounded-xl shadow-lg transition-all flex items-center justify-center space-x-2"
+        className="w-full bg-blue-600 hover:bg-blue-500 disabled:bg-slate-700 text-white font-bold py-4 rounded-xl shadow-lg transition-all flex items-center justify-center space-x-2"
       >
         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
         </svg>
-        <span>Schedule Contest</span>
+        <span>{isSubmitting ? 'Submitting...' : 'Schedule Contest'}</span>
       </button>
     </form>
   );

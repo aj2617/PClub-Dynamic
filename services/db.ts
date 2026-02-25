@@ -417,10 +417,10 @@ export const getAllMembers = (): Member[] => {
   return [...uniqueInitial, ...stored];
 };
 
-export const requestMember = (
+export const requestMember = async (
   memberData: Omit<Member, 'id' | 'rating' | 'maxRating' | 'rank' | 'totalSolved' | 'solvedThisWeek' | 'avatar'>,
   cfData: CFUserInfo | null
-): Member => {
+): Promise<Member> => {
   const newMember: Member = {
     ...memberData,
     id: crypto.randomUUID(),
@@ -436,7 +436,13 @@ export const requestMember = (
   writeLocal(PENDING_MEMBERS_KEY, [...current, newMember]);
 
   if (isSupabaseEnabled()) {
-    fireAndForget(upsertRows(TABLE_PENDING_MEMBERS, toDbMember(newMember)), 'requestMember');
+    try {
+      await upsertRows(TABLE_PENDING_MEMBERS, toDbMember(newMember));
+    } catch (error) {
+      const rollback = getPendingMembers().filter((m) => m.id !== newMember.id);
+      writeLocal(PENDING_MEMBERS_KEY, rollback);
+      throw error;
+    }
   }
   return newMember;
 };
@@ -506,12 +512,18 @@ export const saveUpcomingContest = (contest: UpcomingContest) => {
 
 export const getPendingUpcomingContests = (): UpcomingContest[] => readLocal<UpcomingContest[]>(PENDING_UPCOMING_KEY, []);
 
-export const requestUpcomingContest = (contest: UpcomingContest) => {
+export const requestUpcomingContest = async (contest: UpcomingContest): Promise<void> => {
   const current = getPendingUpcomingContests();
   writeLocal(PENDING_UPCOMING_KEY, [...current, contest]);
 
   if (isSupabaseEnabled()) {
-    fireAndForget(upsertRows(TABLE_PENDING_UPCOMING, toDbUpcomingContest(contest)), 'requestUpcomingContest');
+    try {
+      await upsertRows(TABLE_PENDING_UPCOMING, toDbUpcomingContest(contest));
+    } catch (error) {
+      const rollback = getPendingUpcomingContests().filter((c) => c.id !== contest.id);
+      writeLocal(PENDING_UPCOMING_KEY, rollback);
+      throw error;
+    }
   }
 };
 

@@ -63,10 +63,10 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSuccess }) => {
       }
 
       // Step 3: Send join request for admin approval
-      requestMember(normalizedData, cfUser);
+      await requestMember(normalizedData, cfUser);
       onSuccess();
     } catch (err) {
-      setError('Registration failed. Please check your connection.');
+      setError('Registration failed. Could not submit request to shared database.');
     } finally {
       setIsSubmitting(false);
     }

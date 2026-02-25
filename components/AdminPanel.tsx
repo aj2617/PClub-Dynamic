@@ -26,6 +26,8 @@ const AdminPanel: React.FC = () => {
   const [announcementEnabled, setAnnouncementEnabled] = useState(false);
   const [announcementMessage, setAnnouncementMessage] = useState('');
   const [announcementMsg, setAnnouncementMsg] = useState({ text: '', type: '' });
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [syncError, setSyncError] = useState('');
 
   const loadData = () => {
     setMembers(getAllMembers());
@@ -39,12 +41,55 @@ const AdminPanel: React.FC = () => {
   };
 
   useEffect(() => {
-    const initializeData = async () => {
-      await syncLocalFromSupabase();
-      loadData();
+    let isMounted = true;
+
+    const refreshData = async (showLoader: boolean) => {
+      if (showLoader && isMounted) setIsRefreshing(true);
+      try {
+        if (useSupabaseAuth) {
+          const ok = await syncLocalFromSupabase();
+          if (isMounted) {
+            setSyncError(ok ? '' : 'Auto-sync failed. Check admin auth/session and refresh.');
+          }
+        }
+        if (isMounted) loadData();
+      } finally {
+        if (showLoader && isMounted) setIsRefreshing(false);
+      }
     };
-    void initializeData();
-  }, []);
+
+    void refreshData(true);
+
+    if (!useSupabaseAuth) {
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    const intervalId = window.setInterval(() => {
+      void refreshData(false);
+    }, 15000);
+
+    const onFocus = () => {
+      void refreshData(false);
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void refreshData(false);
+      }
+    };
+
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      isMounted = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, [useSupabaseAuth]);
 
   const handleDeleteMember = (id: string, name: string) => {
     if (window.confirm(`Are you sure you want to remove ${name} from the club directory?`)) {
@@ -194,6 +239,26 @@ const AdminPanel: React.FC = () => {
           <p className="text-slate-500 text-sm">Administrative oversight and maintenance</p>
         </div>
         <div className="flex bg-slate-900 p-1 rounded-xl border border-slate-800 flex-wrap gap-1">
+          {useSupabaseAuth && (
+            <button
+              type="button"
+              onClick={() => {
+                void (async () => {
+                  setIsRefreshing(true);
+                  try {
+                    const ok = await syncLocalFromSupabase();
+                    setSyncError(ok ? '' : 'Sync failed. Check admin auth/session.');
+                    loadData();
+                  } finally {
+                    setIsRefreshing(false);
+                  }
+                })();
+              }}
+              className="px-4 md:px-6 py-2 rounded-lg text-xs md:text-sm font-bold transition-all text-slate-300 hover:text-white border border-slate-700"
+            >
+              {isRefreshing ? 'Syncing...' : 'Refresh'}
+            </button>
+          )}
           <button 
             onClick={() => setActiveTab('members')}
             className={`px-4 md:px-6 py-2 rounded-lg text-xs md:text-sm font-bold transition-all ${activeTab === 'members' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white'}`}
@@ -220,6 +285,12 @@ const AdminPanel: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {syncError && (
+        <div className="bg-red-500/10 border border-red-500/20 text-red-300 px-4 py-3 rounded-xl text-sm">
+          {syncError}
+        </div>
+      )}
 
       {activeTab === 'members' && (
         <div className="space-y-6">
