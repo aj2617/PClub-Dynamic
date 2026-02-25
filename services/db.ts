@@ -293,38 +293,6 @@ const writeLocal = <T>(key: string, value: T) => {
   localStorage.setItem(key, JSON.stringify(value));
 };
 
-const mergeById = <T extends { id: string }>(localItems: T[], remoteItems: T[]): T[] => {
-  const merged = new Map<string, T>();
-  localItems.forEach((item) => merged.set(item.id, item));
-  remoteItems.forEach((item) => merged.set(item.id, item));
-  return Array.from(merged.values());
-};
-
-const mergeAchievementsById = (localItems: Achievement[], remoteItems: Achievement[]): Achievement[] => {
-  const localMap = new Map<string, Achievement>();
-  localItems.forEach((item) => localMap.set(item.id, item));
-
-  const merged = new Map<string, Achievement>();
-  localItems.forEach((item) => merged.set(item.id, item));
-
-  remoteItems.forEach((remote) => {
-    const local = localMap.get(remote.id);
-    if (!local) {
-      merged.set(remote.id, remote);
-      return;
-    }
-
-    merged.set(remote.id, {
-      ...local,
-      ...remote,
-      topPercent: remote.topPercent !== undefined ? remote.topPercent : local.topPercent,
-      totalParticipants: remote.totalParticipants !== undefined ? remote.totalParticipants : local.totalParticipants
-    });
-  });
-
-  return Array.from(merged.values());
-};
-
 export const isSupabaseConfigured = (): boolean => isSupabaseEnabled();
 
 export const signInAdminWithSupabase = async (email: string, password: string): Promise<boolean> => {
@@ -380,12 +348,12 @@ export const syncLocalFromSupabase = async (): Promise<boolean> => {
     ]);
 
     const remoteMembers = membersRows.map(fromDbMember);
-    const mergedMembers = mergeById(getStoredMembers(), remoteMembers);
     const remoteAchievements = achievementRows.map(fromDbAchievement);
-    const mergedAchievements = mergeAchievementsById(getAchievements(), remoteAchievements);
-    writeLocal(MEMBERS_KEY, mergedMembers);
+    // Supabase is source-of-truth when configured. Replacing local cache
+    // ensures deletions from admin are reflected across tabs/devices.
+    writeLocal(MEMBERS_KEY, remoteMembers);
     writeLocal(UPCOMING_KEY, contestRows.map(fromDbUpcomingContest));
-    writeLocal(ACHIEVEMENTS_KEY, mergedAchievements);
+    writeLocal(ACHIEVEMENTS_KEY, remoteAchievements);
 
     const token = getSupabaseAccessToken();
     if (token) {
@@ -396,8 +364,7 @@ export const syncLocalFromSupabase = async (): Promise<boolean> => {
       ]);
 
       const remotePendingMembers = pendingMemberRows.map(fromDbMember);
-      const mergedPendingMembers = mergeById(getPendingMembers(), remotePendingMembers);
-      writeLocal(PENDING_MEMBERS_KEY, mergedPendingMembers);
+      writeLocal(PENDING_MEMBERS_KEY, remotePendingMembers);
       writeLocal(PENDING_UPCOMING_KEY, pendingContestRows.map(fromDbUpcomingContest));
 
       const adminPassword = settings.find((s) => s.key === 'admin_password')?.value;
