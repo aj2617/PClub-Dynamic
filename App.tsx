@@ -2,8 +2,8 @@
 import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, useLocation, useNavigate, Navigate, Outlet } from 'react-router-dom';
 import { weeklyContests } from './services/mockData';
-import { getAchievements, getAllMembers, getAnnouncementSettings, updateMemberData, getUpcomingContests, isAdminLoggedIn, isSupabaseConfigured, syncLocalFromSupabase } from './services/db';
-import { Achievement, Member, WeeklyContest, CFContest, CFStandingsRow, UpcomingContest } from './types';
+import { getAchievements, getActiveEvents, getAllMembers, getAnnouncementSettings, getEvents, updateMemberData, getUpcomingContests, isAdminLoggedIn, isSupabaseConfigured, syncLocalFromSupabase } from './services/db';
+import { Achievement, ClubEvent, Member, WeeklyContest, CFContest, CFStandingsRow, UpcomingContest } from './types';
 import { fetchMultipleCFUserInfo, fetchContestList, fetchContestStandings, fetchMultipleCFSolveStats } from './services/cfApi';
 import MemberCard from './components/MemberCard';
 import ContestBoard from './components/ContestBoard';
@@ -640,11 +640,129 @@ const AchievementsRankingsPage = () => {
   );
 };
 
+const EventsPage = () => {
+  const [events, setEvents] = useState<ClubEvent[]>([]);
+
+  useEffect(() => {
+    const refresh = () => {
+      setEvents(getEvents());
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key && event.key.startsWith('jstu_')) {
+        refresh();
+      }
+    };
+
+    refresh();
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener(DATA_UPDATED_EVENT, refresh as EventListener);
+    window.addEventListener('focus', refresh);
+
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(DATA_UPDATED_EVENT, refresh as EventListener);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
+
+  const activeEvents = events.filter((event) => event.isActive);
+  const archiveEvents = events.filter((event) => !event.isActive);
+
+  return (
+    <div className="space-y-10 animate-in fade-in duration-500">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <h1 className="text-2xl sm:text-3xl font-black text-white">Events</h1>
+        {activeEvents.length > 0 && (
+          <span className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[10px] font-black uppercase tracking-widest animate-pulse">
+            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+            Active Event Live
+          </span>
+        )}
+      </div>
+
+      <section className={`${activeEvents.length > 0 ? 'ring-1 ring-emerald-500/20 rounded-3xl p-1 animate-pulse' : ''}`}>
+        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8">
+          <h2 className="text-lg font-black text-white mb-4">Active Events</h2>
+          {activeEvents.length === 0 ? (
+            <div className="text-slate-500 text-sm">No active events right now.</div>
+          ) : (
+            <div className="space-y-4">
+              {activeEvents.map((event) => (
+                <article key={event.id} className="bg-slate-950 border border-emerald-500/20 rounded-2xl p-5">
+                  <h3 className="text-white font-bold mb-2">{event.title}</h3>
+                  <p className="text-slate-300 text-sm whitespace-pre-wrap leading-relaxed">{event.content}</p>
+                  <a
+                    href={event.contestLink}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-block mt-4 text-emerald-300 hover:text-emerald-200 font-bold text-xs uppercase tracking-wider"
+                  >
+                    Open Contest Link
+                  </a>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8">
+        <h2 className="text-lg font-black text-white mb-4">Archived Events</h2>
+        {archiveEvents.length === 0 ? (
+          <div className="text-slate-500 text-sm">No archived events yet.</div>
+        ) : (
+          <div className="space-y-4">
+            {archiveEvents.map((event) => (
+              <article key={event.id} className="bg-slate-950 border border-slate-800 rounded-2xl p-5">
+                <h3 className="text-white font-bold mb-2">{event.title}</h3>
+                <p className="text-slate-300 text-sm whitespace-pre-wrap leading-relaxed">{event.content}</p>
+                <a
+                  href={event.contestLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-block mt-4 text-blue-300 hover:text-blue-200 font-bold text-xs uppercase tracking-wider"
+                >
+                  Open Contest Link
+                </a>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+};
+
 const Header: React.FC = () => {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [hasActiveEvents, setHasActiveEvents] = useState(false);
   const isActive = (path: string) =>
     path === '/rankings' ? location.pathname.startsWith('/rankings') : location.pathname === path;
+
+  useEffect(() => {
+    const refresh = () => {
+      setHasActiveEvents(getActiveEvents().length > 0);
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key && event.key.startsWith('jstu_')) {
+        refresh();
+      }
+    };
+
+    refresh();
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener(DATA_UPDATED_EVENT, refresh as EventListener);
+    window.addEventListener('focus', refresh);
+
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(DATA_UPDATED_EVENT, refresh as EventListener);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
 
   return (
     <header className="sticky top-0 z-40 w-full backdrop-blur-xl bg-[#0f172a]/80 border-b border-slate-800/50">
@@ -662,6 +780,10 @@ const Header: React.FC = () => {
           <Link to="/" className={`px-5 py-2.5 rounded-2xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400 hover:text-white'}`}>Home</Link>
           <Link to="/rankings" className={`px-5 py-2.5 rounded-2xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/rankings') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Rankings</Link>
           <Link to="/members" className={`px-5 py-2.5 rounded-2xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/members') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Members</Link>
+          <Link to="/events" className={`px-5 py-2.5 rounded-2xl text-[11px] font-black uppercase tracking-wider transition-all inline-flex items-center gap-2 ${isActive('/events') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'} ${hasActiveEvents ? 'animate-pulse' : ''}`}>
+            Events
+            {hasActiveEvents && <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>}
+          </Link>
           <Link to="/committee" className={`px-5 py-2.5 rounded-2xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/committee') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Board</Link>
         </nav>
         <button
@@ -680,6 +802,10 @@ const Header: React.FC = () => {
           <Link onClick={() => setMobileOpen(false)} to="/" className={`px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Home</Link>
           <Link onClick={() => setMobileOpen(false)} to="/rankings" className={`px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/rankings') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Rankings</Link>
           <Link onClick={() => setMobileOpen(false)} to="/members" className={`px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/members') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Members</Link>
+          <Link onClick={() => setMobileOpen(false)} to="/events" className={`px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all inline-flex items-center gap-2 ${isActive('/events') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'} ${hasActiveEvents ? 'animate-pulse' : ''}`}>
+            Events
+            {hasActiveEvents && <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>}
+          </Link>
           <Link onClick={() => setMobileOpen(false)} to="/committee" className={`px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all ${isActive('/committee') ? 'bg-slate-800 text-emerald-400' : 'text-slate-400'}`}>Board</Link>
         </nav>
       )}
@@ -763,6 +889,7 @@ const App: React.FC = () => {
               <Route path="achievements" element={<AchievementsRankingsPage />} />
             </Route>
             <Route path="/members" element={<MembersPage />} />
+            <Route path="/events" element={<EventsPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route path="/committee" element={<Committee />} />
             <Route path="/schedule" element={<SchedulePage />} />

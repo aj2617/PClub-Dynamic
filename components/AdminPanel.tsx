@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect } from 'react';
-import { addAchievement, approveMember, approveUpcomingContest, getAchievements, getAllMembers, getPendingMembers, getPendingUpcomingContests, getUpcomingContests, getAnnouncementSettings, isSupabaseConfigured, rejectMember, rejectUpcomingContest, removeAchievement, removeMember, removeUpcomingContest, syncLocalFromSupabase, updateAchievement, updateAdminPassword, updateAnnouncementSettings } from '../services/db';
-import { Achievement, AchievementPlatform, Member, UpcomingContest } from '../types';
+import { addAchievement, addEvent, approveMember, approveUpcomingContest, getAchievements, getAllMembers, getEvents, getPendingMembers, getPendingUpcomingContests, getUpcomingContests, getAnnouncementSettings, isSupabaseConfigured, rejectMember, rejectUpcomingContest, removeAchievement, removeEvent, removeMember, removeUpcomingContest, syncLocalFromSupabase, updateAchievement, updateAdminPassword, updateAnnouncementSettings, updateEvent } from '../services/db';
+import { Achievement, AchievementPlatform, ClubEvent, Member, UpcomingContest } from '../types';
 
 const AdminPanel: React.FC = () => {
   const useSupabaseAuth = isSupabaseConfigured();
@@ -10,7 +10,8 @@ const AdminPanel: React.FC = () => {
   const [contests, setContests] = useState<UpcomingContest[]>([]);
   const [pendingContests, setPendingContests] = useState<UpcomingContest[]>([]);
   const [achievements, setAchievements] = useState<Achievement[]>([]);
-  const [activeTab, setActiveTab] = useState<'members' | 'contests' | 'achievements' | 'settings'>('members');
+  const [events, setEvents] = useState<ClubEvent[]>([]);
+  const [activeTab, setActiveTab] = useState<'members' | 'contests' | 'events' | 'achievements' | 'settings'>('members');
   const [teamName, setTeamName] = useState('');
   const [memberNames, setMemberNames] = useState('');
   const [contestName, setContestName] = useState('');
@@ -26,6 +27,12 @@ const AdminPanel: React.FC = () => {
   const [announcementEnabled, setAnnouncementEnabled] = useState(false);
   const [announcementMessage, setAnnouncementMessage] = useState('');
   const [announcementMsg, setAnnouncementMsg] = useState({ text: '', type: '' });
+  const [eventTitle, setEventTitle] = useState('');
+  const [eventContent, setEventContent] = useState('');
+  const [eventLink, setEventLink] = useState('');
+  const [eventIsActive, setEventIsActive] = useState(true);
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [eventMsg, setEventMsg] = useState({ text: '', type: '' });
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [syncError, setSyncError] = useState('');
 
@@ -35,6 +42,7 @@ const AdminPanel: React.FC = () => {
     setContests(getUpcomingContests());
     setPendingContests(getPendingUpcomingContests());
     setAchievements(getAchievements());
+    setEvents(getEvents());
     const announcement = getAnnouncementSettings();
     setAnnouncementEnabled(announcement.enabled);
     setAnnouncementMessage(announcement.message);
@@ -231,6 +239,86 @@ const AdminPanel: React.FC = () => {
     setAnnouncementMsg({ text: 'Announcement updated successfully.', type: 'success' });
   };
 
+  const resetEventForm = () => {
+    setEventTitle('');
+    setEventContent('');
+    setEventLink('');
+    setEventIsActive(true);
+    setEditingEventId(null);
+  };
+
+  const handleSaveEvent = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!eventTitle.trim() || !eventContent.trim() || !eventLink.trim()) {
+      setEventMsg({ text: 'Please fill in title, content, and contest link.', type: 'error' });
+      return;
+    }
+
+    try {
+      new URL(eventLink.trim());
+    } catch {
+      setEventMsg({ text: 'Contest link must be a valid URL.', type: 'error' });
+      return;
+    }
+
+    const eventData = {
+      title: eventTitle.trim(),
+      content: eventContent.trim(),
+      contestLink: eventLink.trim(),
+      isActive: eventIsActive
+    };
+
+    if (editingEventId) {
+      const updated = updateEvent(editingEventId, eventData);
+      if (!updated) {
+        setEventMsg({ text: 'Could not update event. Please refresh and try again.', type: 'error' });
+        return;
+      }
+      setEventMsg({ text: 'Event updated successfully.', type: 'success' });
+    } else {
+      addEvent(eventData);
+      setEventMsg({ text: 'Event created successfully.', type: 'success' });
+    }
+
+    resetEventForm();
+    loadData();
+  };
+
+  const handleEditEvent = (event: ClubEvent) => {
+    setEditingEventId(event.id);
+    setEventTitle(event.title);
+    setEventContent(event.content);
+    setEventLink(event.contestLink);
+    setEventIsActive(event.isActive);
+    setEventMsg({ text: '', type: '' });
+    setActiveTab('events');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleDeleteEvent = (id: string, title: string) => {
+    if (window.confirm(`Delete event: ${title}?`)) {
+      removeEvent(id);
+      loadData();
+    }
+  };
+
+  const handleToggleEventStatus = (event: ClubEvent) => {
+    const updated = updateEvent(event.id, {
+      title: event.title,
+      content: event.content,
+      contestLink: event.contestLink,
+      isActive: !event.isActive
+    });
+
+    if (!updated) {
+      setEventMsg({ text: 'Could not update event status. Please refresh and try again.', type: 'error' });
+      return;
+    }
+
+    setEventMsg({ text: event.isActive ? 'Event marked as finished and moved to archive.' : 'Event restored to active list.', type: 'success' });
+    loadData();
+  };
+
   return (
     <div className="space-y-10 animate-in fade-in duration-500">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -270,6 +358,12 @@ const AdminPanel: React.FC = () => {
             className={`px-4 md:px-6 py-2 rounded-lg text-xs md:text-sm font-bold transition-all ${activeTab === 'contests' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white'}`}
           >
             Reminders
+          </button>
+          <button
+            onClick={() => setActiveTab('events')}
+            className={`px-4 md:px-6 py-2 rounded-lg text-xs md:text-sm font-bold transition-all ${activeTab === 'events' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white'}`}
+          >
+            Events
           </button>
           <button 
             onClick={() => setActiveTab('settings')}
@@ -444,6 +538,136 @@ const AdminPanel: React.FC = () => {
                   </div>
                 </div>
               ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'events' && (
+        <div className="space-y-6">
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 md:p-8">
+            <div className="flex items-center justify-between mb-6">
+              <h3 className="text-sm font-black text-white uppercase tracking-widest">
+                {editingEventId ? 'Edit Event' : 'Create Event'}
+              </h3>
+              <span className="text-[10px] text-slate-500 font-bold uppercase tracking-widest">Public Event Feed</span>
+            </div>
+
+            <form onSubmit={handleSaveEvent} className="space-y-5">
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-widest block">Event Title</label>
+                <input
+                  type="text"
+                  value={eventTitle}
+                  onChange={(e) => setEventTitle(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white focus:border-blue-500 outline-none transition-all"
+                  placeholder="Weekly Contest - 02"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-widest block">Event Content (Plain Text)</label>
+                <textarea
+                  value={eventContent}
+                  onChange={(e) => setEventContent(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white focus:border-blue-500 outline-none transition-all min-h-28 resize-y"
+                  placeholder="Write event details here."
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-slate-500 uppercase tracking-widest block">Contest Link</label>
+                <input
+                  type="url"
+                  value={eventLink}
+                  onChange={(e) => setEventLink(e.target.value)}
+                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white focus:border-blue-500 outline-none transition-all"
+                  placeholder="https://vjudge.net/contest/..."
+                />
+              </div>
+
+              <label className="inline-flex items-center gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={eventIsActive}
+                  onChange={(e) => setEventIsActive(e.target.checked)}
+                  className="h-5 w-5 accent-emerald-500"
+                />
+                <span className="text-xs text-slate-300 font-bold uppercase tracking-widest">Mark as Active Event</span>
+              </label>
+
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                {eventMsg.text && (
+                  <p className={`text-xs font-bold ${eventMsg.type === 'error' ? 'text-red-500' : 'text-emerald-500'}`}>
+                    {eventMsg.text}
+                  </p>
+                )}
+                <div className="w-full sm:w-auto sm:ml-auto flex flex-col sm:flex-row gap-2">
+                  {editingEventId && (
+                    <button
+                      type="button"
+                      onClick={resetEventForm}
+                      className="w-full sm:w-auto bg-slate-800 hover:bg-slate-700 text-slate-200 font-black text-xs uppercase tracking-widest px-6 py-3 rounded-xl transition-all border border-slate-700"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    className="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-black text-xs uppercase tracking-widest px-6 py-3 rounded-xl transition-all shadow-lg shadow-blue-900/30"
+                  >
+                    {editingEventId ? 'Update Event' : 'Create Event'}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+
+          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6">
+            <h3 className="text-sm font-black text-white uppercase tracking-widest mb-4">Current Events</h3>
+            {events.length === 0 ? (
+              <div className="text-slate-500 text-sm">No events created yet.</div>
+            ) : (
+              <div className="space-y-4">
+                {events.map((event) => (
+                  <div key={event.id} className="bg-slate-950 border border-slate-800 rounded-2xl p-5">
+                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                      <div>
+                        <div className="flex items-center gap-2 mb-1">
+                          <h4 className="text-white font-bold">{event.title}</h4>
+                          <span className={`inline-flex px-2.5 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border ${event.isActive ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-slate-600 bg-slate-800 text-slate-300'}`}>
+                            {event.isActive ? 'Active' : 'Archived'}
+                          </span>
+                        </div>
+                        <p className="text-slate-300 text-sm whitespace-pre-wrap">{event.content}</p>
+                        <a href={event.contestLink} target="_blank" rel="noreferrer" className="inline-block mt-3 text-blue-300 text-xs font-bold hover:underline">
+                          Open contest link
+                        </a>
+                      </div>
+                      <div className="inline-flex items-center gap-2">
+                        <button
+                          onClick={() => handleToggleEventStatus(event)}
+                          className={`text-[10px] font-black uppercase tracking-widest px-3 py-2 rounded-lg border transition-all ${event.isActive ? 'text-amber-300 hover:text-amber-200 bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/20' : 'text-emerald-300 hover:text-emerald-200 bg-emerald-500/10 border-emerald-500/20 hover:bg-emerald-500/20'}`}
+                        >
+                          {event.isActive ? 'Mark Finished' : 'Mark Active'}
+                        </button>
+                        <button
+                          onClick={() => handleEditEvent(event)}
+                          className="text-blue-300 hover:text-blue-200 text-[10px] font-black uppercase tracking-widest px-3 py-2 bg-blue-500/10 rounded-lg border border-blue-500/20 hover:bg-blue-500/20 transition-all"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          onClick={() => handleDeleteEvent(event.id, event.title)}
+                          className="text-red-500 hover:text-red-400 text-[10px] font-black uppercase tracking-widest px-3 py-2 bg-red-500/10 rounded-lg border border-red-500/20 hover:bg-red-500/20 transition-all"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         </div>

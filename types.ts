@@ -78,3 +78,13 @@ export interface Activity {
   date: string;
   memberId: string;
 }
+
+export interface ClubEvent {
+  id: string;
+  title: string;
+  content: string;
+  contestLink: string;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}

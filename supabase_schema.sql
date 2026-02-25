@@ -63,6 +63,16 @@ create table if not exists public.achievements (
   createdAt text not null
 );
 
+create table if not exists public.events (
+  id text primary key,
+  title text not null,
+  content text not null,
+  contestLink text not null,
+  isActive boolean not null default true,
+  createdAt text not null,
+  updatedAt text not null
+);
+
 create table if not exists public.app_settings (
   key text primary key,
   value text not null
@@ -80,6 +90,7 @@ grant usage on schema public to anon, authenticated;
 grant select on public.members to anon, authenticated;
 grant select on public.upcoming_contests to anon, authenticated;
 grant select on public.achievements to anon, authenticated;
+grant select on public.events to anon, authenticated;
 grant select on public.app_settings to anon, authenticated;
 grant insert on public.pending_members to anon, authenticated;
 grant insert on public.pending_upcoming_contests to anon, authenticated;
@@ -88,6 +99,7 @@ grant select, insert, update, delete on public.upcoming_contests to authenticate
 grant select, insert, update, delete on public.pending_members to authenticated;
 grant select, insert, update, delete on public.pending_upcoming_contests to authenticated;
 grant select, insert, update, delete on public.achievements to authenticated;
+grant select, insert, update, delete on public.events to authenticated;
 grant select, insert, update, delete on public.app_settings to authenticated;
 grant select, insert, update, delete on public.admin_users to authenticated;
 
@@ -103,11 +115,21 @@ alter table if exists public.achievements
 alter table if exists public.achievements
   add column if not exists totalParticipants integer;
 
+alter table if exists public.events
+  add column if not exists contestLink text not null default '';
+
+alter table if exists public.events
+  add column if not exists isActive boolean not null default true;
+
+alter table if exists public.events
+  add column if not exists updatedAt text not null default now()::text;
+
 alter table public.members enable row level security;
 alter table public.pending_members enable row level security;
 alter table public.upcoming_contests enable row level security;
 alter table public.pending_upcoming_contests enable row level security;
 alter table public.achievements enable row level security;
+alter table public.events enable row level security;
 alter table public.app_settings enable row level security;
 alter table public.admin_users enable row level security;
 
@@ -134,6 +156,10 @@ for select using (true);
 
 drop policy if exists achievements_read on public.achievements;
 create policy achievements_read on public.achievements
+for select using (true);
+
+drop policy if exists events_read on public.events;
+create policy events_read on public.events
 for select using (true);
 
 -- Public can submit pending requests
@@ -180,6 +206,10 @@ for all using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists achievements_admin_write on public.achievements;
 create policy achievements_admin_write on public.achievements
+for all using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists events_admin_write on public.events;
+create policy events_admin_write on public.events
 for all using (public.is_admin()) with check (public.is_admin());
 
 drop policy if exists app_settings_admin_write on public.app_settings;

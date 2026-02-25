@@ -1,4 +1,4 @@
-import { Achievement, Member, UpcomingContest } from '../types';
+import { Achievement, ClubEvent, Member, UpcomingContest } from '../types';
 import { members as initialMembers } from './mockData';
 import { CFUserInfo } from './cfApi';
 
@@ -11,6 +11,7 @@ const ADMIN_PASSWORD_KEY = 'jstu_admin_password';
 const ANNOUNCEMENT_ENABLED_KEY = 'jstu_announcement_enabled';
 const ANNOUNCEMENT_MESSAGE_KEY = 'jstu_announcement_message';
 const ACHIEVEMENTS_KEY = 'jstu_club_achievements_v1';
+const EVENTS_KEY = 'jstu_club_events_v1';
 const DEFAULT_ADMIN_PASSWORD = 'JSTU_ADMIN';
 const SUPABASE_ACCESS_TOKEN_KEY = 'jstu_supabase_access_token';
 const SUPABASE_TOKEN_EXPIRES_AT_KEY = 'jstu_supabase_access_expires_at';
@@ -23,6 +24,7 @@ const TABLE_PENDING_MEMBERS = 'pending_members';
 const TABLE_UPCOMING = 'upcoming_contests';
 const TABLE_PENDING_UPCOMING = 'pending_upcoming_contests';
 const TABLE_ACHIEVEMENTS = 'achievements';
+const TABLE_EVENTS = 'events';
 const TABLE_SETTINGS = 'app_settings';
 const DATA_UPDATED_EVENT = 'jstu:data-updated';
 const ANNOUNCEMENT_SETTINGS_SELECT = `${TABLE_SETTINGS}?select=key,value&key=in.(announcement_enabled,announcement_message)`;
@@ -68,6 +70,16 @@ type DbAchievement = {
   totalparticipants?: number;
   year: number;
   createdat: string;
+};
+
+type DbEvent = {
+  id: string;
+  title: string;
+  content: string;
+  contestlink: string;
+  isactive: boolean;
+  createdat: string;
+  updatedat: string;
 };
 
 const isSupabaseEnabled = (): boolean => Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
@@ -135,6 +147,16 @@ const toDbAchievement = (achievement: Achievement): DbAchievement => ({
   createdat: achievement.createdAt
 });
 
+const toDbEvent = (event: ClubEvent): DbEvent => ({
+  id: event.id,
+  title: event.title,
+  content: event.content,
+  contestlink: event.contestLink,
+  isactive: event.isActive,
+  createdat: event.createdAt,
+  updatedat: event.updatedAt
+});
+
 const fromDbAchievement = (row: Partial<DbAchievement> & Record<string, unknown>): Achievement => ({
   id: String(row.id || ''),
   teamName: String(row.teamname || row.teamName || ''),
@@ -150,6 +172,16 @@ const fromDbAchievement = (row: Partial<DbAchievement> & Record<string, unknown>
     : (row.totalParticipants !== undefined ? Number(row.totalParticipants) : undefined),
   year: Number(row.year || new Date().getFullYear()),
   createdAt: String(row.createdat || row.createdAt || new Date().toISOString())
+});
+
+const fromDbEvent = (row: Partial<DbEvent> & Record<string, unknown>): ClubEvent => ({
+  id: String(row.id || ''),
+  title: String(row.title || ''),
+  content: String(row.content || ''),
+  contestLink: String(row.contestlink || row.contestLink || ''),
+  isActive: Boolean(row.isactive ?? row.isActive),
+  createdAt: String(row.createdat || row.createdAt || new Date().toISOString()),
+  updatedAt: String(row.updatedat || row.updatedAt || new Date().toISOString())
 });
 
 const getSupabaseAccessToken = (): string | null => {
@@ -346,20 +378,23 @@ export const syncLocalFromSupabase = async (): Promise<boolean> => {
   if (!isSupabaseEnabled()) return false;
 
   try {
-    const [membersRows, contestRows, achievementRows, publicSettings] = await Promise.all([
+    const [membersRows, contestRows, achievementRows, eventRows, publicSettings] = await Promise.all([
       supabaseRequest<Array<Partial<DbMember> & Record<string, unknown>>>(`${TABLE_MEMBERS}?select=*`),
       supabaseRequest<Array<Partial<DbUpcomingContest> & Record<string, unknown>>>(`${TABLE_UPCOMING}?select=*`),
       supabaseRequest<Array<Partial<DbAchievement> & Record<string, unknown>>>(`${TABLE_ACHIEVEMENTS}?select=*`),
+      supabaseRequest<Array<Partial<DbEvent> & Record<string, unknown>>>(`${TABLE_EVENTS}?select=*`),
       supabaseRequest<AppSetting[]>(ANNOUNCEMENT_SETTINGS_SELECT)
     ]);
 
     const remoteMembers = membersRows.map(fromDbMember);
     const remoteAchievements = achievementRows.map(fromDbAchievement);
+    const remoteEvents = eventRows.map(fromDbEvent);
     // Supabase is source-of-truth when configured. Replacing local cache
     // ensures deletions from admin are reflected across tabs/devices.
     writeLocal(MEMBERS_KEY, remoteMembers);
     writeLocal(UPCOMING_KEY, contestRows.map(fromDbUpcomingContest));
     writeLocal(ACHIEVEMENTS_KEY, remoteAchievements);
+    writeLocal(EVENTS_KEY, remoteEvents);
 
     const announcementEnabled = publicSettings.find((s) => s.key === 'announcement_enabled')?.value;
     if (announcementEnabled !== undefined) {
@@ -568,6 +603,72 @@ export const getUpcomingContests = (): UpcomingContest[] => {
     const endTime = new Date(startTime.getTime() + duration * 60000);
     return endTime > now;
   });
+};
+
+export const getEvents = (): ClubEvent[] => {
+  const events = readLocal<ClubEvent[]>(EVENTS_KEY, []);
+  return [...events].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+};
+
+export const getActiveEvents = (): ClubEvent[] => {
+  return getEvents().filter((event) => event.isActive);
+};
+
+export const addEvent = (
+  eventData: Omit<ClubEvent, 'id' | 'createdAt' | 'updatedAt'>
+): ClubEvent => {
+  const now = new Date().toISOString();
+  const newEvent: ClubEvent = {
+    ...eventData,
+    id: crypto.randomUUID(),
+    createdAt: now,
+    updatedAt: now
+  };
+
+  const current = getEvents();
+  writeLocal(EVENTS_KEY, [newEvent, ...current]);
+
+  if (isSupabaseEnabled()) {
+    fireAndForget(upsertRows(TABLE_EVENTS, toDbEvent(newEvent), true), 'addEvent');
+  }
+
+  return newEvent;
+};
+
+export const updateEvent = (
+  id: string,
+  eventData: Omit<ClubEvent, 'id' | 'createdAt' | 'updatedAt'>
+): ClubEvent | null => {
+  const current = getEvents();
+  const existing = current.find((event) => event.id === id);
+  if (!existing) return null;
+
+  const updatedEvent: ClubEvent = {
+    ...existing,
+    ...eventData,
+    id: existing.id,
+    createdAt: existing.createdAt,
+    updatedAt: new Date().toISOString()
+  };
+
+  const updatedList = current.map((event) => (event.id === id ? updatedEvent : event));
+  writeLocal(EVENTS_KEY, updatedList);
+
+  if (isSupabaseEnabled()) {
+    fireAndForget(upsertRows(TABLE_EVENTS, toDbEvent(updatedEvent), true), 'updateEvent');
+  }
+
+  return updatedEvent;
+};
+
+export const removeEvent = (id: string) => {
+  const current = getEvents();
+  const filtered = current.filter((event) => event.id !== id);
+  writeLocal(EVENTS_KEY, filtered);
+
+  if (isSupabaseEnabled()) {
+    fireAndForget(deleteById(TABLE_EVENTS, id, true), 'removeEvent');
+  }
 };
 
 export const getAchievements = (): Achievement[] => {
