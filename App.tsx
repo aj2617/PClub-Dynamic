@@ -787,12 +787,11 @@ const MembersPage = () => {
 };
 
 const RegisterPage = () => {
-  const navigate = useNavigate();
   return (
     <div className="max-w-3xl mx-auto py-6 sm:py-12">
       <div className="bg-slate-900 border border-slate-800 p-5 sm:p-10 md:p-16 rounded-3xl md:rounded-[3rem] shadow-2xl">
         <h1 className="text-2xl sm:text-3xl font-black text-white mb-7 sm:mb-10 text-center">Join Club</h1>
-        <RegistrationForm onSuccess={() => navigate('/members')} />
+        <RegistrationForm onSuccess={() => {}} />
       </div>
     </div>
   );
