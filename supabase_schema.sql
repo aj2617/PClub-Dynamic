@@ -80,6 +80,7 @@ grant usage on schema public to anon, authenticated;
 grant select on public.members to anon, authenticated;
 grant select on public.upcoming_contests to anon, authenticated;
 grant select on public.achievements to anon, authenticated;
+grant select on public.app_settings to anon, authenticated;
 grant insert on public.pending_members to anon, authenticated;
 grant insert on public.pending_upcoming_contests to anon, authenticated;
 grant select, insert, update, delete on public.members to authenticated;
@@ -184,6 +185,10 @@ for all using (public.is_admin()) with check (public.is_admin());
 drop policy if exists app_settings_admin_write on public.app_settings;
 create policy app_settings_admin_write on public.app_settings
 for all using (public.is_admin()) with check (public.is_admin());
+
+drop policy if exists app_settings_announcement_read on public.app_settings;
+create policy app_settings_announcement_read on public.app_settings
+for select using (key in ('announcement_enabled', 'announcement_message'));
 
 drop policy if exists admin_users_self_read on public.admin_users;
 create policy admin_users_self_read on public.admin_users

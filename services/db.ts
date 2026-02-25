@@ -25,6 +25,7 @@ const TABLE_PENDING_UPCOMING = 'pending_upcoming_contests';
 const TABLE_ACHIEVEMENTS = 'achievements';
 const TABLE_SETTINGS = 'app_settings';
 const DATA_UPDATED_EVENT = 'jstu:data-updated';
+const ANNOUNCEMENT_SETTINGS_SELECT = `${TABLE_SETTINGS}?select=key,value&key=in.(announcement_enabled,announcement_message)`;
 
 type AppSetting = {
   key: string;
@@ -345,10 +346,11 @@ export const syncLocalFromSupabase = async (): Promise<boolean> => {
   if (!isSupabaseEnabled()) return false;
 
   try {
-    const [membersRows, contestRows, achievementRows] = await Promise.all([
+    const [membersRows, contestRows, achievementRows, publicSettings] = await Promise.all([
       supabaseRequest<Array<Partial<DbMember> & Record<string, unknown>>>(`${TABLE_MEMBERS}?select=*`),
       supabaseRequest<Array<Partial<DbUpcomingContest> & Record<string, unknown>>>(`${TABLE_UPCOMING}?select=*`),
-      supabaseRequest<Array<Partial<DbAchievement> & Record<string, unknown>>>(`${TABLE_ACHIEVEMENTS}?select=*`)
+      supabaseRequest<Array<Partial<DbAchievement> & Record<string, unknown>>>(`${TABLE_ACHIEVEMENTS}?select=*`),
+      supabaseRequest<AppSetting[]>(ANNOUNCEMENT_SETTINGS_SELECT)
     ]);
 
     const remoteMembers = membersRows.map(fromDbMember);
@@ -358,6 +360,16 @@ export const syncLocalFromSupabase = async (): Promise<boolean> => {
     writeLocal(MEMBERS_KEY, remoteMembers);
     writeLocal(UPCOMING_KEY, contestRows.map(fromDbUpcomingContest));
     writeLocal(ACHIEVEMENTS_KEY, remoteAchievements);
+
+    const announcementEnabled = publicSettings.find((s) => s.key === 'announcement_enabled')?.value;
+    if (announcementEnabled !== undefined) {
+      localStorage.setItem(ANNOUNCEMENT_ENABLED_KEY, announcementEnabled === 'true' ? 'true' : 'false');
+    }
+
+    const announcementMessage = publicSettings.find((s) => s.key === 'announcement_message')?.value;
+    if (announcementMessage !== undefined) {
+      localStorage.setItem(ANNOUNCEMENT_MESSAGE_KEY, announcementMessage);
+    }
 
     const token = getSupabaseAccessToken();
     if (token) {
@@ -374,16 +386,6 @@ export const syncLocalFromSupabase = async (): Promise<boolean> => {
       const adminPassword = settings.find((s) => s.key === 'admin_password')?.value;
       if (adminPassword) {
         localStorage.setItem(ADMIN_PASSWORD_KEY, adminPassword);
-      }
-
-      const announcementEnabled = settings.find((s) => s.key === 'announcement_enabled')?.value;
-      if (announcementEnabled !== undefined) {
-        localStorage.setItem(ANNOUNCEMENT_ENABLED_KEY, announcementEnabled === 'true' ? 'true' : 'false');
-      }
-
-      const announcementMessage = settings.find((s) => s.key === 'announcement_message')?.value;
-      if (announcementMessage !== undefined) {
-        localStorage.setItem(ANNOUNCEMENT_MESSAGE_KEY, announcementMessage);
       }
     }
 
