@@ -233,6 +233,21 @@ const upsertRows = async <T>(table: string, rows: T | T[], requireAuth = false) 
   );
 };
 
+const insertRows = async <T>(table: string, rows: T | T[], requireAuth = false) => {
+  const payload = Array.isArray(rows) ? rows : [rows];
+  await supabaseRequest(
+    `${table}`,
+    {
+      method: 'POST',
+      headers: {
+        Prefer: 'return=minimal'
+      },
+      requireAuth,
+      body: JSON.stringify(payload)
+    }
+  );
+};
+
 const deleteById = async (table: string, id: string, requireAuth = false) => {
   const encoded = encodeURIComponent(id);
   await supabaseRequest(
@@ -437,7 +452,7 @@ export const requestMember = async (
 
   if (isSupabaseEnabled()) {
     try {
-      await upsertRows(TABLE_PENDING_MEMBERS, toDbMember(newMember));
+      await insertRows(TABLE_PENDING_MEMBERS, toDbMember(newMember));
     } catch (error) {
       const rollback = getPendingMembers().filter((m) => m.id !== newMember.id);
       writeLocal(PENDING_MEMBERS_KEY, rollback);
@@ -518,7 +533,7 @@ export const requestUpcomingContest = async (contest: UpcomingContest): Promise<
 
   if (isSupabaseEnabled()) {
     try {
-      await upsertRows(TABLE_PENDING_UPCOMING, toDbUpcomingContest(contest));
+      await insertRows(TABLE_PENDING_UPCOMING, toDbUpcomingContest(contest));
     } catch (error) {
       const rollback = getPendingUpcomingContests().filter((c) => c.id !== contest.id);
       writeLocal(PENDING_UPCOMING_KEY, rollback);
