@@ -192,7 +192,8 @@ const supabaseRequest = async <T>(
   if (init?.requireAuth && !accessToken) {
     throw new Error('Admin auth is required for this action.');
   }
-  const authToken = accessToken || SUPABASE_ANON_KEY!;
+  const requireAuth = Boolean(init?.requireAuth);
+  const authToken = requireAuth ? accessToken! : SUPABASE_ANON_KEY!;
 
   const res = await fetch(`${SUPABASE_URL}/rest/v1/${pathWithQuery}`, {
     ...init,
@@ -206,7 +207,8 @@ const supabaseRequest = async <T>(
 
   if (!res.ok) {
     const msg = await res.text();
-    throw new Error(msg || `HTTP ${res.status}`);
+    const normalized = msg ? msg.trim() : '';
+    throw new Error(normalized || `HTTP ${res.status}`);
   }
 
   if (res.status === 204) return [] as T;

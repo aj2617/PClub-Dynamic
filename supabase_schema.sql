@@ -74,6 +74,22 @@ create table if not exists public.admin_users (
   user_id uuid primary key references auth.users(id) on delete cascade
 );
 
+-- Explicit grants so anon/authenticated users can hit PostgREST endpoints.
+-- RLS policies below still enforce row-level access rules.
+grant usage on schema public to anon, authenticated;
+grant select on public.members to anon, authenticated;
+grant select on public.upcoming_contests to anon, authenticated;
+grant select on public.achievements to anon, authenticated;
+grant insert on public.pending_members to anon, authenticated;
+grant insert on public.pending_upcoming_contests to anon, authenticated;
+grant select, insert, update, delete on public.members to authenticated;
+grant select, insert, update, delete on public.upcoming_contests to authenticated;
+grant select, insert, update, delete on public.pending_members to authenticated;
+grant select, insert, update, delete on public.pending_upcoming_contests to authenticated;
+grant select, insert, update, delete on public.achievements to authenticated;
+grant select, insert, update, delete on public.app_settings to authenticated;
+grant select, insert, update, delete on public.admin_users to authenticated;
+
 alter table if exists public.members
   add column if not exists studentId text not null default '';
 

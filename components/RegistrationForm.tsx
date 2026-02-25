@@ -66,7 +66,8 @@ const RegistrationForm: React.FC<RegistrationFormProps> = ({ onSuccess }) => {
       await requestMember(normalizedData, cfUser);
       onSuccess();
     } catch (err) {
-      setError('Registration failed. Could not submit request to shared database.');
+      const details = err instanceof Error ? err.message : '';
+      setError(details ? `Registration failed: ${details}` : 'Registration failed. Could not submit request to shared database.');
     } finally {
       setIsSubmitting(false);
     }

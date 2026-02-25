@@ -33,7 +33,8 @@ const CreateContestForm: React.FC<CreateContestFormProps> = ({ onSuccess }) => {
       await requestUpcomingContest(newContest);
       onSuccess();
     } catch (err) {
-      setError('Could not submit contest request to shared database.');
+      const details = err instanceof Error ? err.message : '';
+      setError(details ? `Could not submit contest request: ${details}` : 'Could not submit contest request to shared database.');
     } finally {
       setIsSubmitting(false);
     }
