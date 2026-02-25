@@ -2,7 +2,7 @@
 import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, useLocation, useNavigate, Navigate, Outlet } from 'react-router-dom';
 import { weeklyContests } from './services/mockData';
-import { getAchievements, getAllMembers, getAnnouncementSettings, updateMemberData, getUpcomingContests, isAdminLoggedIn, syncLocalFromSupabase } from './services/db';
+import { getAchievements, getAllMembers, getAnnouncementSettings, updateMemberData, getUpcomingContests, isAdminLoggedIn, isSupabaseConfigured, syncLocalFromSupabase } from './services/db';
 import { Achievement, Member, WeeklyContest, CFContest, CFStandingsRow, UpcomingContest } from './types';
 import { fetchMultipleCFUserInfo, fetchContestList, fetchContestStandings, fetchMultipleCFSolveStats } from './services/cfApi';
 import MemberCard from './components/MemberCard';
@@ -15,6 +15,7 @@ import AdminLogin from './components/AdminLogin';
 import AdminPanel from './components/AdminPanel';
 
 const PerformanceCharts = lazy(() => import('./components/PerformanceCharts'));
+const DATA_UPDATED_EVENT = 'jstu:data-updated';
 
 const Dashboard: React.FC = () => {
   const [allMembers, setAllMembers] = useState<Member[]>([]);
@@ -158,11 +159,13 @@ const Dashboard: React.FC = () => {
     };
 
     window.addEventListener('storage', handleStorage);
+    window.addEventListener(DATA_UPDATED_EVENT, refresh as EventListener);
     window.addEventListener('focus', refresh);
     document.addEventListener('visibilitychange', refresh);
 
     return () => {
       window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(DATA_UPDATED_EVENT, refresh as EventListener);
       window.removeEventListener('focus', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
@@ -396,10 +399,12 @@ const CodeforcesRankingsPage = () => {
 
     refresh();
     window.addEventListener('storage', handleStorage);
+    window.addEventListener(DATA_UPDATED_EVENT, refresh as EventListener);
     window.addEventListener('focus', refresh);
 
     return () => {
       window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(DATA_UPDATED_EVENT, refresh as EventListener);
       window.removeEventListener('focus', refresh);
     };
   }, []);
@@ -482,10 +487,12 @@ const AchievementsRankingsPage = () => {
 
     refresh();
     window.addEventListener('storage', handleStorage);
+    window.addEventListener(DATA_UPDATED_EVENT, refresh as EventListener);
     window.addEventListener('focus', refresh);
 
     return () => {
       window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(DATA_UPDATED_EVENT, refresh as EventListener);
       window.removeEventListener('focus', refresh);
     };
   }, []);
@@ -696,6 +703,44 @@ const App: React.FC = () => {
     void bootstrap();
   }, []);
 
+  useEffect(() => {
+    if (!isSupabaseConfigured()) return;
+
+    let syncing = false;
+    const runSync = async () => {
+      if (syncing) return;
+      syncing = true;
+      try {
+        await syncLocalFromSupabase();
+      } finally {
+        syncing = false;
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      void runSync();
+    }, 15000);
+
+    const onFocus = () => {
+      void runSync();
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        void runSync();
+      }
+    };
+
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
+  }, []);
+
   if (!isBootstrapped) {
     return (
       <div className="min-h-screen bg-[#0f172a] flex items-center justify-center text-slate-400 text-sm font-semibold">
@@ -769,10 +814,12 @@ const MembersPage = () => {
 
     refresh();
     window.addEventListener('storage', handleStorage);
+    window.addEventListener(DATA_UPDATED_EVENT, refresh as EventListener);
     window.addEventListener('focus', refresh);
 
     return () => {
       window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(DATA_UPDATED_EVENT, refresh as EventListener);
       window.removeEventListener('focus', refresh);
     };
   }, []);

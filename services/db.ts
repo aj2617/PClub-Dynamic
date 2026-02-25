@@ -24,6 +24,7 @@ const TABLE_UPCOMING = 'upcoming_contests';
 const TABLE_PENDING_UPCOMING = 'pending_upcoming_contests';
 const TABLE_ACHIEVEMENTS = 'achievements';
 const TABLE_SETTINGS = 'app_settings';
+const DATA_UPDATED_EVENT = 'jstu:data-updated';
 
 type AppSetting = {
   key: string;
@@ -291,6 +292,9 @@ const readLocal = <T>(key: string, fallback: T): T => {
 
 const writeLocal = <T>(key: string, value: T) => {
   localStorage.setItem(key, JSON.stringify(value));
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(DATA_UPDATED_EVENT, { detail: { key } }));
+  }
 };
 
 export const isSupabaseConfigured = (): boolean => isSupabaseEnabled();
