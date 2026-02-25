@@ -25,6 +25,7 @@ const Dashboard: React.FC = () => {
   const [recentCFPerformance, setRecentCFPerformance] = useState<{contest: CFContest, results: CFStandingsRow[]} | null>(null);
   const CF_CONTEST_CACHE_KEY = 'cf_contest_cache_v1';
   const CF_CONTEST_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+  const CLUB_STORAGE_PREFIX = 'jstu_';
 
   const loadContestCache = (): CFContest[] => {
     try {
@@ -47,13 +48,18 @@ const Dashboard: React.FC = () => {
     }
   };
 
-  const loadAndSyncMembers = async () => {
-    const initialData = getAllMembers();
+  const refreshLocalSnapshot = () => {
+    const members = getAllMembers();
     const upcoming = getUpcomingContests();
     const announcementSettings = getAnnouncementSettings();
-    setAllMembers(initialData);
+    setAllMembers(members);
     setClubUpcoming(upcoming.sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime()));
     setAnnouncement(announcementSettings);
+    return members;
+  };
+
+  const loadAndSyncMembers = async () => {
+    const initialData = refreshLocalSnapshot();
 
     setIsSyncing(true);
     try {
@@ -138,6 +144,28 @@ const Dashboard: React.FC = () => {
 
   useEffect(() => {
     loadAndSyncMembers();
+  }, []);
+
+  useEffect(() => {
+    const refresh = () => {
+      refreshLocalSnapshot();
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key && event.key.startsWith(CLUB_STORAGE_PREFIX)) {
+        refresh();
+      }
+    };
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, []);
 
   const formatTime = (seconds: number) => {
@@ -356,7 +384,24 @@ const CodeforcesRankingsPage = () => {
   const [members, setMembers] = useState<Member[]>([]);
 
   useEffect(() => {
-    setMembers(getAllMembers());
+    const refresh = () => {
+      setMembers(getAllMembers());
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key && event.key.startsWith('jstu_')) {
+        refresh();
+      }
+    };
+
+    refresh();
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('focus', refresh);
+
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('focus', refresh);
+    };
   }, []);
 
   const cfRankings = [...members].sort((a, b) => (b.rating - a.rating) || (b.maxRating - a.maxRating));
@@ -425,7 +470,24 @@ const AchievementsRankingsPage = () => {
   const [achievements, setAchievements] = useState<Achievement[]>([]);
 
   useEffect(() => {
-    setAchievements(getAchievements());
+    const refresh = () => {
+      setAchievements(getAchievements());
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key && event.key.startsWith('jstu_')) {
+        refresh();
+      }
+    };
+
+    refresh();
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('focus', refresh);
+
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('focus', refresh);
+    };
   }, []);
 
   const contestPriority: Record<Achievement['platform'], number> = {
@@ -694,7 +756,26 @@ const AdminRoute = () => {
 
 const MembersPage = () => {
   const [list, setList] = useState<Member[]>([]);
-  useEffect(() => { setList(getAllMembers()); }, []);
+  useEffect(() => {
+    const refresh = () => {
+      setList(getAllMembers());
+    };
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key && event.key.startsWith('jstu_')) {
+        refresh();
+      }
+    };
+
+    refresh();
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener('focus', refresh);
+
+    return () => {
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
   return (
     <div className="animate-in fade-in duration-500">
       <h1 className="text-2xl sm:text-3xl font-black text-white mb-7 sm:mb-10">Member Directory</h1>
