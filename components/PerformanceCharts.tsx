@@ -167,6 +167,8 @@ const PerformanceCharts: React.FC<ChartsProps> = ({ members }) => {
 
     return dayLabels.map((day, i) => ({ day, solved: totals[i] }));
   }, [members]);
+  const weeklyMaxSolved = Math.max(0, ...weeklyData.map((d) => d.solved));
+  const weeklyYAxisMax = Math.max(5, Math.ceil(weeklyMaxSolved * 1.2));
 
   const ratingChartHeight = Math.max(320, ratingChartData.length * 34 + 60);
   const ratingDomainMax = Math.max(1400, ...ratingChartData.map((d) => d.rating), averageRating) + 150;
@@ -289,7 +291,7 @@ const PerformanceCharts: React.FC<ChartsProps> = ({ members }) => {
 
           <MeasuredChart className="h-[340px] w-full" fallbackMinHeight={300}>
             {({ width, height }) => (
-              <BarChart width={width} height={height} data={weeklyData} margin={{ top: 10, right: 10, left: 4, bottom: 8 }}>
+              <BarChart width={width} height={height} data={weeklyData} margin={{ top: 24, right: 10, left: 4, bottom: 8 }}>
                 <defs>
                   <linearGradient id="weeklySolvedGradient" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="0%" stopColor="#34d399" />
@@ -298,7 +300,14 @@ const PerformanceCharts: React.FC<ChartsProps> = ({ members }) => {
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#334155" vertical={false} />
                 <XAxis dataKey="day" stroke="#94a3b8" fontSize={12} tickLine={false} axisLine={false} />
-                <YAxis stroke="#94a3b8" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis
+                  domain={[0, weeklyYAxisMax]}
+                  allowDecimals={false}
+                  stroke="#94a3b8"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={false}
+                />
                 <Tooltip
                   cursor={false}
                   content={<WeeklyTooltip />}
