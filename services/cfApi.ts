@@ -37,6 +37,8 @@ export interface CFSolveStats {
 
 const SOLVE_STATS_CACHE_KEY = 'cf_solve_stats_cache_v1';
 const SOLVE_STATS_CACHE_TTL_MS = 30 * 60 * 1000;
+const CF_STATUS_REQUEST_GAP_MS = 450;
+const CF_STATUS_RETRY_DELAY_MS = 1500;
 
 type SolveCacheEntry = {
   ts: number;
@@ -88,6 +90,8 @@ const setCachedSolveStats = (stats: CFSolveStats) => {
   };
   writeSolveCache(cache);
 };
+
+const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
 
 export const fetchCFUserInfo = async (handle: string): Promise<CFUserInfo | null> => {
   try {
@@ -177,13 +181,28 @@ export const fetchCFSolveStats = async (handle: string): Promise<CFSolveStats | 
   const normalized = handle.trim();
   if (!normalized) return null;
   try {
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 8000);
-    const response = await fetch(`${CF_PROXY_BASE}/user.status?handle=${encodeURIComponent(normalized)}`, {
-      cache: 'no-store',
-      signal: controller.signal
-    });
-    window.clearTimeout(timeoutId);
+    const request = async (attempt: number): Promise<Response | null> => {
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch(`${CF_PROXY_BASE}/user.status?handle=${encodeURIComponent(normalized)}`, {
+          cache: 'no-store',
+          signal: controller.signal
+        });
+
+        if (response.status === 429 && attempt < 2) {
+          await sleep(CF_STATUS_RETRY_DELAY_MS * (attempt + 1));
+          return request(attempt + 1);
+        }
+        return response;
+      } finally {
+        window.clearTimeout(timeoutId);
+      }
+    };
+
+    const response = await request(0);
+    if (!response) return getCachedSolveStats(normalized);
+
     const data = await response.json();
     if (data.status !== 'OK' || !Array.isArray(data.result)) {
       return getCachedSolveStats(normalized);
@@ -229,8 +248,27 @@ export const fetchCFSolveStats = async (handle: string): Promise<CFSolveStats | 
 export const fetchMultipleCFSolveStats = async (handles: string[]): Promise<CFSolveStats[]> => {
   if (handles.length === 0) return [];
   const uniqueHandles = [...new Set(handles.map((h) => h.trim()).filter(Boolean))];
-  const results = await Promise.all(uniqueHandles.map((h) => fetchCFSolveStats(h)));
-  return results.filter((r): r is CFSolveStats => Boolean(r));
+  const results: CFSolveStats[] = [];
+  const handlesToFetch: string[] = [];
+
+  for (const handle of uniqueHandles) {
+    const cached = getCachedSolveStats(handle);
+    if (cached) {
+      results.push(cached);
+    } else {
+      handlesToFetch.push(handle);
+    }
+  }
+
+  for (let i = 0; i < handlesToFetch.length; i += 1) {
+    const stats = await fetchCFSolveStats(handlesToFetch[i]);
+    if (stats) results.push(stats);
+    if (i < handlesToFetch.length - 1) {
+      await sleep(CF_STATUS_REQUEST_GAP_MS);
+    }
+  }
+
+  return results;
 };
 
 const RATING_HISTORY_CACHE_KEY = 'cf_rating_history_cache_v1';
