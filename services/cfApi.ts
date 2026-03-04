@@ -233,6 +233,84 @@ export const fetchMultipleCFSolveStats = async (handles: string[]): Promise<CFSo
   return results.filter((r): r is CFSolveStats => Boolean(r));
 };
 
+const RATING_HISTORY_CACHE_KEY = 'cf_rating_history_cache_v1';
+const RATING_HISTORY_TTL_MS = 60 * 60 * 1000;
+
+type RatingHistoryEntry = {
+  ts: number;
+  points: number[];
+};
+
+const readRatingHistoryCache = (): Record<string, RatingHistoryEntry> => {
+  try {
+    const raw = localStorage.getItem(RATING_HISTORY_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, RatingHistoryEntry>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeRatingHistoryCache = (cache: Record<string, RatingHistoryEntry>) => {
+  try {
+    localStorage.setItem(RATING_HISTORY_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // ignore storage errors
+  }
+};
+
+const getCachedRatingHistory = (handle: string): number[] | null => {
+  const key = handle.trim().toLowerCase();
+  if (!key) return null;
+  const cache = readRatingHistoryCache();
+  const entry = cache[key];
+  if (!entry) return null;
+  if (Date.now() - entry.ts > RATING_HISTORY_TTL_MS) return null;
+  return entry.points;
+};
+
+const setCachedRatingHistory = (handle: string, points: number[]) => {
+  const key = handle.trim().toLowerCase();
+  if (!key) return;
+  const cache = readRatingHistoryCache();
+  cache[key] = { ts: Date.now(), points };
+  writeRatingHistoryCache(cache);
+};
+
+export const fetchCFRatingHistory = async (handle: string): Promise<number[]> => {
+  const normalized = handle.trim();
+  if (!normalized) return [];
+
+  try {
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+    const response = await fetch(`${CF_PROXY_BASE}/user.rating?handle=${encodeURIComponent(normalized)}`, {
+      cache: 'no-store',
+      signal: controller.signal
+    });
+    window.clearTimeout(timeoutId);
+    const data = await response.json();
+    if (data.status !== 'OK' || !Array.isArray(data.result)) {
+      return getCachedRatingHistory(normalized) || [];
+    }
+
+    const points = data.result
+      .map((item: { newRating?: number }) => Number(item.newRating || 0))
+      .filter((n: number) => Number.isFinite(n) && n > 0);
+
+    if (points.length > 0) {
+      setCachedRatingHistory(normalized, points);
+      return points;
+    }
+
+    return getCachedRatingHistory(normalized) || [];
+  } catch (error) {
+    console.error(`CF rating history fetch failed for ${normalized}:`, error);
+    return getCachedRatingHistory(normalized) || [];
+  }
+};
+
 export interface VJudgeStandingsRow {
   rank: number;
   handle: string;

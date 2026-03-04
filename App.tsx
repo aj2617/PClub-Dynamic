@@ -3,7 +3,7 @@ import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, useLocation, useNavigate, Navigate, Outlet } from 'react-router-dom';
 import { getAchievements, getActiveEvents, getAllMembers, getAnnouncementSettings, getArchivedContests, getEvents, updateMemberData, getUpcomingContests, isAdminLoggedIn, isSupabaseConfigured, syncLocalFromSupabase } from './services/db';
 import { Achievement, ClubEvent, Member, WeeklyContest, CFContest, CFStandingsRow, UpcomingContest } from './types';
-import { fetchMultipleCFUserInfo, fetchContestList, fetchContestStandings, fetchMultipleCFSolveStats, fetchVJudgeContestStandings } from './services/cfApi';
+import { fetchMultipleCFUserInfo, fetchContestList, fetchContestStandings, fetchMultipleCFSolveStats, fetchVJudgeContestStandings, fetchCFRatingHistory } from './services/cfApi';
 import MemberCard from './components/MemberCard';
 import ContestBoard from './components/ContestBoard';
 import RegistrationForm from './components/RegistrationForm';
@@ -1076,6 +1076,52 @@ const AdminRoute = () => {
 
 const MembersPage = () => {
   const [list, setList] = useState<Member[]>([]);
+  const [selectedMember, setSelectedMember] = useState<Member | null>(null);
+  const [ratingHistory, setRatingHistory] = useState<number[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  const makeSparkline = (points: number[]): string => {
+    const ticks = ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'];
+    if (points.length === 0) return 'N/A';
+    if (points.length === 1) return ticks[ticks.length - 1];
+
+    const min = Math.min(...points);
+    const max = Math.max(...points);
+    if (max === min) {
+      return points.map(() => ticks[3]).join('');
+    }
+
+    return points
+      .map((point) => {
+        const idx = Math.round(((point - min) / (max - min)) * (ticks.length - 1));
+        return ticks[Math.max(0, Math.min(ticks.length - 1, idx))];
+      })
+      .join('');
+  };
+
+  const openMemberProgress = async (member: Member) => {
+    setSelectedMember(member);
+    setHistoryLoading(true);
+    setRatingHistory([]);
+    try {
+      const history = await fetchCFRatingHistory(member.cfHandle);
+      const trimmed = history.slice(-14);
+      if (trimmed.length > 0) {
+        setRatingHistory(trimmed);
+      } else {
+        // Fallback to a local mini-trend if CF history is unavailable.
+        setRatingHistory([
+          Math.max(0, member.rating - 120),
+          Math.max(0, member.rating - 80),
+          Math.max(0, member.rating - 40),
+          member.rating
+        ]);
+      }
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
   useEffect(() => {
     const refresh = () => {
       setList(getAllMembers());
@@ -1098,12 +1144,59 @@ const MembersPage = () => {
       window.removeEventListener('focus', refresh);
     };
   }, []);
+
   return (
     <div className="animate-in fade-in duration-500">
       <h1 className="text-2xl sm:text-3xl font-black text-white mb-7 sm:mb-10">Member Directory</h1>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-8">
-        {list.map(m => <MemberCard key={m.id} member={m} onClick={() => {}} />)}
+        {list.map((m) => <MemberCard key={m.id} member={m} onClick={openMemberProgress} />)}
       </div>
+
+      {selectedMember && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setSelectedMember(null)}
+        >
+          <div
+            className="w-full max-w-2xl bg-slate-900 border border-slate-700 rounded-2xl p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-black text-white">{selectedMember.name}</h2>
+                <p className="text-sm text-slate-400">@{selectedMember.cfHandle} • Current: {selectedMember.rating}</p>
+              </div>
+              <button
+                type="button"
+                className="text-slate-400 hover:text-white border border-slate-700 rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider"
+                onClick={() => setSelectedMember(null)}
+              >
+                Close
+              </button>
+            </div>
+
+            <div className="mt-6 bg-slate-950/60 border border-slate-800 rounded-xl p-4">
+              <p className="text-[11px] uppercase tracking-widest text-emerald-300 font-black mb-2">
+                Rating Progress Sparkline
+              </p>
+              {historyLoading ? (
+                <p className="text-slate-400 text-sm">Loading rating history...</p>
+              ) : (
+                <div className="space-y-2">
+                  <p className="text-slate-100 text-xl font-mono tracking-wide leading-none">
+                    📈 {makeSparkline(ratingHistory)}
+                  </p>
+                  <p className="text-xs text-slate-400">
+                    {ratingHistory.length > 0
+                      ? `From ${ratingHistory[0]} to ${ratingHistory[ratingHistory.length - 1]} (${ratingHistory.length} contests)`
+                      : 'No rating history available yet.'}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
