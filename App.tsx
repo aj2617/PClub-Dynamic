@@ -70,34 +70,41 @@ const Dashboard: React.FC = () => {
         fetchContestList()
       ]);
 
-      if (liveStats.length > 0) {
-        const synced = initialData.map(m => {
-          const live = liveStats.find(ls => ls.handle.toLowerCase() === m.cfHandle.toLowerCase());
-          const solved = solveStats.find(ss => ss.handle.toLowerCase() === m.cfHandle.toLowerCase());
-          if (live) {
-            const updated = {
-              ...m,
-              rating: live.rating ?? m.rating,
-              maxRating: live.maxRating ?? m.maxRating,
-              rank: live.rank ?? m.rank,
-              avatar: live.titlePhoto ?? m.avatar,
-              totalSolved: solved?.totalSolved ?? m.totalSolved,
-              solvedThisWeek: solved?.solvedLast7Days ?? m.solvedThisWeek
-            };
-            updateMemberData(m.id, updated);
-            return updated;
-          }
-          if (solved) {
-            const updated = {
-              ...m,
-              totalSolved: solved.totalSolved,
-              solvedThisWeek: solved.solvedLast7Days
-            };
-            updateMemberData(m.id, updated);
-            return updated;
-          }
-          return m;
+      if (liveStats.length > 0 || solveStats.length > 0) {
+        const liveByHandle = new Map(liveStats.map((ls) => [ls.handle.toLowerCase(), ls]));
+        const solvedByHandle = new Map(solveStats.map((ss) => [ss.handle.toLowerCase(), ss]));
+
+        const synced = initialData.map((m) => {
+          const key = m.cfHandle.toLowerCase();
+          const live = liveByHandle.get(key);
+          const solved = solvedByHandle.get(key);
+
+          return {
+            ...m,
+            rating: live?.rating ?? m.rating,
+            maxRating: live?.maxRating ?? m.maxRating,
+            rank: live?.rank ?? m.rank,
+            avatar: live?.titlePhoto ?? m.avatar,
+            totalSolved: solved?.totalSolved ?? m.totalSolved,
+            solvedThisWeek: solved?.solvedLast7Days ?? m.solvedThisWeek
+          };
         });
+
+        for (let i = 0; i < initialData.length; i += 1) {
+          const prev = initialData[i];
+          const next = synced[i];
+          if (
+            prev.rating !== next.rating ||
+            prev.maxRating !== next.maxRating ||
+            prev.rank !== next.rank ||
+            prev.avatar !== next.avatar ||
+            prev.totalSolved !== next.totalSolved ||
+            prev.solvedThisWeek !== next.solvedThisWeek
+          ) {
+            updateMemberData(prev.id, next);
+          }
+        }
+
         setAllMembers(synced);
       }
 

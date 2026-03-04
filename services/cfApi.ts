@@ -35,6 +35,60 @@ export interface CFSolveStats {
   solvedLast7Days: number;
 }
 
+const SOLVE_STATS_CACHE_KEY = 'cf_solve_stats_cache_v1';
+const SOLVE_STATS_CACHE_TTL_MS = 30 * 60 * 1000;
+
+type SolveCacheEntry = {
+  ts: number;
+  totalSolved: number;
+  solvedLast7Days: number;
+};
+
+const readSolveCache = (): Record<string, SolveCacheEntry> => {
+  try {
+    const raw = localStorage.getItem(SOLVE_STATS_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, SolveCacheEntry>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeSolveCache = (cache: Record<string, SolveCacheEntry>) => {
+  try {
+    localStorage.setItem(SOLVE_STATS_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // ignore storage errors
+  }
+};
+
+const getCachedSolveStats = (handle: string): CFSolveStats | null => {
+  const key = handle.trim().toLowerCase();
+  if (!key) return null;
+  const cache = readSolveCache();
+  const entry = cache[key];
+  if (!entry) return null;
+  if (Date.now() - entry.ts > SOLVE_STATS_CACHE_TTL_MS) return null;
+  return {
+    handle,
+    totalSolved: entry.totalSolved,
+    solvedLast7Days: entry.solvedLast7Days
+  };
+};
+
+const setCachedSolveStats = (stats: CFSolveStats) => {
+  const key = stats.handle.trim().toLowerCase();
+  if (!key) return;
+  const cache = readSolveCache();
+  cache[key] = {
+    ts: Date.now(),
+    totalSolved: stats.totalSolved,
+    solvedLast7Days: stats.solvedLast7Days
+  };
+  writeSolveCache(cache);
+};
+
 export const fetchCFUserInfo = async (handle: string): Promise<CFUserInfo | null> => {
   try {
     const h = joinHandles([handle]);
@@ -119,12 +173,20 @@ export const fetchContestStandings = async (contestId: number, handles: string[]
   }
 };
 
-export const fetchCFSolveStats = async (handle: string): Promise<CFSolveStats> => {
+export const fetchCFSolveStats = async (handle: string): Promise<CFSolveStats | null> => {
+  const normalized = handle.trim();
+  if (!normalized) return null;
   try {
-    const response = await fetch(`${CF_PROXY_BASE}/user.status?handle=${encodeURIComponent(handle)}`, { cache: 'no-store' });
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+    const response = await fetch(`${CF_PROXY_BASE}/user.status?handle=${encodeURIComponent(normalized)}`, {
+      cache: 'no-store',
+      signal: controller.signal
+    });
+    window.clearTimeout(timeoutId);
     const data = await response.json();
     if (data.status !== 'OK' || !Array.isArray(data.result)) {
-      return { handle, totalSolved: 0, solvedLast7Days: 0 };
+      return getCachedSolveStats(normalized);
     }
 
     const submissions = data.result as Array<{
@@ -151,14 +213,16 @@ export const fetchCFSolveStats = async (handle: string): Promise<CFSolveStats> =
       }
     }
 
-    return {
-      handle,
+    const stats: CFSolveStats = {
+      handle: normalized,
       totalSolved: solvedAll.size,
       solvedLast7Days: solvedLast7.size
     };
+    setCachedSolveStats(stats);
+    return stats;
   } catch (error) {
-    console.error(`CF solve stats fetch failed for ${handle}:`, error);
-    return { handle, totalSolved: 0, solvedLast7Days: 0 };
+    console.error(`CF solve stats fetch failed for ${normalized}:`, error);
+    return getCachedSolveStats(normalized);
   }
 };
 
@@ -166,7 +230,7 @@ export const fetchMultipleCFSolveStats = async (handles: string[]): Promise<CFSo
   if (handles.length === 0) return [];
   const uniqueHandles = [...new Set(handles.map((h) => h.trim()).filter(Boolean))];
   const results = await Promise.all(uniqueHandles.map((h) => fetchCFSolveStats(h)));
-  return results;
+  return results.filter((r): r is CFSolveStats => Boolean(r));
 };
 
 export type VJudgeValidationResult = 'exists' | 'not_found' | 'unverifiable';
