@@ -374,6 +374,97 @@ const parseVJudgeRows = (
   allowedHandles: Set<string>
 ): VJudgeStandingsRow[] => {
   const normalize = (h: string) => h.trim().toLowerCase();
+  const isObjectRecord = (value: unknown): value is Record<string, unknown> =>
+    Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+  const buildFromContestPayload = (source: Record<string, unknown>): VJudgeStandingsRow[] => {
+    if (!isObjectRecord(source.participants) || !Array.isArray(source.submissions)) return [];
+
+    const participants = source.participants as Record<string, unknown>;
+    const submissionsRaw = source.submissions as unknown[];
+    const byId = new Map<string, { handle: string; solved: number; penalty: number; perProblem: Map<number, { wrong: number; solved: boolean }> }>();
+
+    for (const [id, value] of Object.entries(participants)) {
+      let handle = id;
+      if (Array.isArray(value)) {
+        handle = String(value[0] || value[1] || id).trim();
+      } else if (isObjectRecord(value)) {
+        handle = String(value.username || value.handle || value.userName || id).trim();
+      }
+      if (!handle) continue;
+
+      const normalized = normalize(handle);
+      if (allowedHandles.size > 0 && !allowedHandles.has(normalized)) continue;
+
+      byId.set(id, {
+        handle,
+        solved: 0,
+        penalty: 0,
+        perProblem: new Map()
+      });
+    }
+
+    const submissions = submissionsRaw
+      .filter((s): s is unknown[] => Array.isArray(s) && s.length >= 4)
+      .map((s) => ({
+        participantId: String(s[0]),
+        problemId: Number(s[1]),
+        resultCode: Number(s[2]),
+        submitTime: Number(s[3])
+      }))
+      .filter((s) =>
+        byId.has(s.participantId) &&
+        Number.isFinite(s.problemId) &&
+        Number.isFinite(s.resultCode) &&
+        Number.isFinite(s.submitTime)
+      )
+      .sort((a, b) => a.submitTime - b.submitTime);
+
+    for (const sub of submissions) {
+      const participant = byId.get(sub.participantId);
+      if (!participant) continue;
+
+      const problem = participant.perProblem.get(sub.problemId) || { wrong: 0, solved: false };
+      if (problem.solved) continue;
+
+      // VJudge rank payload uses 0 for AC, non-zero for non-AC.
+      if (sub.resultCode === 0) {
+        problem.solved = true;
+        participant.solved += 1;
+        participant.penalty += Math.max(0, sub.submitTime) + problem.wrong * 20 * 60;
+      } else {
+        problem.wrong += 1;
+      }
+
+      participant.perProblem.set(sub.problemId, problem);
+    }
+
+    const rows = [...byId.values()].map((p) => ({
+      rank: 0,
+      handle: p.handle,
+      solved: p.solved,
+      penalty: p.penalty
+    }));
+
+    rows.sort((a, b) => (b.solved - a.solved) || (a.penalty - b.penalty) || a.handle.localeCompare(b.handle));
+
+    let prev: VJudgeStandingsRow | null = null;
+    for (let i = 0; i < rows.length; i += 1) {
+      if (
+        prev &&
+        prev.solved === rows[i].solved &&
+        prev.penalty === rows[i].penalty
+      ) {
+        rows[i].rank = prev.rank;
+      } else {
+        rows[i].rank = i + 1;
+      }
+      prev = rows[i];
+    }
+
+    return rows;
+  };
+
   const ensureObject = (value: unknown): unknown => {
     if (typeof value !== 'string') return value;
     try {
@@ -398,6 +489,11 @@ const parseVJudgeRows = (
   };
 
   const source = ensureObject(payload) as Record<string, unknown>;
+  const rowsFromContestPayload = buildFromContestPayload(source);
+  if (rowsFromContestPayload.length > 0) {
+    return rowsFromContestPayload;
+  }
+
   const dataNode = ensureObject(source?.data) as Record<string, unknown> | unknown[] | undefined;
   const resultNode = ensureObject(source?.result) as Record<string, unknown> | unknown[] | undefined;
 
