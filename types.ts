@@ -29,6 +29,7 @@ export interface WeeklyContest {
   date: string;
   results: ContestResult[];
   platform: 'VJudge' | 'Codeforces';
+  contestLink?: string;
 }
 
 export interface UpcomingContest {

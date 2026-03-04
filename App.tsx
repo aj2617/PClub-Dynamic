@@ -1,10 +1,9 @@
 
 import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, useLocation, useNavigate, Navigate, Outlet } from 'react-router-dom';
-import { weeklyContests } from './services/mockData';
-import { getAchievements, getActiveEvents, getAllMembers, getAnnouncementSettings, getEvents, updateMemberData, getUpcomingContests, isAdminLoggedIn, isSupabaseConfigured, syncLocalFromSupabase } from './services/db';
+import { getAchievements, getActiveEvents, getAllMembers, getAnnouncementSettings, getArchivedContests, getEvents, updateMemberData, getUpcomingContests, isAdminLoggedIn, isSupabaseConfigured, syncLocalFromSupabase } from './services/db';
 import { Achievement, ClubEvent, Member, WeeklyContest, CFContest, CFStandingsRow, UpcomingContest } from './types';
-import { fetchMultipleCFUserInfo, fetchContestList, fetchContestStandings, fetchMultipleCFSolveStats } from './services/cfApi';
+import { fetchMultipleCFUserInfo, fetchContestList, fetchContestStandings, fetchMultipleCFSolveStats, fetchVJudgeContestStandings } from './services/cfApi';
 import MemberCard from './components/MemberCard';
 import ContestBoard from './components/ContestBoard';
 import RegistrationForm from './components/RegistrationForm';
@@ -517,18 +516,106 @@ const CodeforcesRankingsPage = () => {
 };
 
 const VJudgeRankingsPage = () => {
+  const [archivedBoards, setArchivedBoards] = useState<WeeklyContest[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let mounted = true;
+
+    const getPerformance = (rank: number): string => {
+      if (rank === 1) return 'Champion';
+      if (rank <= 3) return 'Podium';
+      if (rank <= 10) return 'Top 10';
+      return 'Participant';
+    };
+
+    const refresh = async () => {
+      setLoading(true);
+      try {
+        const archived = getArchivedContests();
+        if (archived.length === 0) {
+          if (mounted) setArchivedBoards([]);
+          return;
+        }
+
+        const memberHandles = getAllMembers()
+          .map((m) => m.vjudgeHandle.trim())
+          .filter(Boolean);
+        const uniqueHandles = [...new Set(memberHandles.map((h) => h.toLowerCase()))];
+
+        const boards = await Promise.all(
+          archived.map(async (contest): Promise<WeeklyContest> => {
+            const standings = await fetchVJudgeContestStandings(contest.vjudgeLink, uniqueHandles);
+            return {
+              id: contest.id,
+              title: contest.title,
+              date: new Date(contest.startTime).toLocaleString('en-US', {
+                month: 'short',
+                day: 'numeric',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+              }),
+              platform: 'VJudge',
+              contestLink: contest.vjudgeLink,
+              results: standings.map((row) => ({
+                rank: row.rank,
+                handle: row.handle,
+                solved: row.solved,
+                penalty: row.penalty,
+                performance: getPerformance(row.rank)
+              }))
+            };
+          })
+        );
+
+        if (mounted) setArchivedBoards(boards);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+
+    void refresh();
+
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key && event.key.startsWith('jstu_')) {
+        void refresh();
+      }
+    };
+
+    const intervalId = window.setInterval(() => {
+      void refresh();
+    }, 60000);
+
+    window.addEventListener('storage', handleStorage);
+    window.addEventListener(DATA_UPDATED_EVENT, refresh as EventListener);
+    window.addEventListener('focus', refresh);
+
+    return () => {
+      mounted = false;
+      window.clearInterval(intervalId);
+      window.removeEventListener('storage', handleStorage);
+      window.removeEventListener(DATA_UPDATED_EVENT, refresh as EventListener);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
+
   return (
     <section className="space-y-5">
       <h2 className="text-2xl font-black text-white flex items-center tracking-tight">
         <span className="w-2 h-8 bg-emerald-500 rounded-full mr-4"></span>
         VJudge Contest Rank
       </h2>
-      {weeklyContests.length === 0 ? (
+      {loading ? (
+        <div className="bg-slate-900/50 border border-slate-800 rounded-3xl p-10 text-center text-slate-500 text-sm font-medium">
+          Loading archived contests...
+        </div>
+      ) : archivedBoards.length === 0 ? (
         <div className="bg-slate-900/50 border border-slate-800 rounded-3xl p-10 text-center text-slate-500 text-sm font-medium">
           No archived contests yet
         </div>
       ) : (
-        weeklyContests.map((contest) => <ContestBoard key={contest.id} contest={contest} />)
+        archivedBoards.map((contest) => <ContestBoard key={contest.id} contest={contest} />)
       )}
     </section>
   );

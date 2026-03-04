@@ -527,7 +527,7 @@ export const updateMemberData = (id: string, updates: Partial<Member>) => {
 };
 
 export const saveUpcomingContest = (contest: UpcomingContest) => {
-  const current = getUpcomingContests();
+  const current = readLocal<UpcomingContest[]>(UPCOMING_KEY, []);
   writeLocal(UPCOMING_KEY, [...current, contest]);
 
   if (isSupabaseEnabled()) {
@@ -560,7 +560,7 @@ export const approveUpcomingContest = (id: string) => {
   const updatedPending = pending.filter((c) => c.id !== id);
   writeLocal(PENDING_UPCOMING_KEY, updatedPending);
 
-  const current = getUpcomingContests();
+  const current = readLocal<UpcomingContest[]>(UPCOMING_KEY, []);
   writeLocal(UPCOMING_KEY, [...current, approved]);
 
   if (isSupabaseEnabled()) {
@@ -585,7 +585,7 @@ export const rejectUpcomingContest = (id: string) => {
 };
 
 export const removeUpcomingContest = (id: string) => {
-  const current = getUpcomingContests();
+  const current = readLocal<UpcomingContest[]>(UPCOMING_KEY, []);
   const filtered = current.filter((c) => c.id !== id);
   writeLocal(UPCOMING_KEY, filtered);
 
@@ -602,7 +602,18 @@ export const getUpcomingContests = (): UpcomingContest[] => {
     const duration = c.durationMinutes || 120;
     const endTime = new Date(startTime.getTime() + duration * 60000);
     return endTime > now;
-  });
+  }).sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
+};
+
+export const getArchivedContests = (): UpcomingContest[] => {
+  const contests = readLocal<UpcomingContest[]>(UPCOMING_KEY, []);
+  const now = new Date();
+  return contests.filter((c) => {
+    const startTime = new Date(c.startTime);
+    const duration = c.durationMinutes || 120;
+    const endTime = new Date(startTime.getTime() + duration * 60000);
+    return endTime <= now;
+  }).sort((a, b) => new Date(b.startTime).getTime() - new Date(a.startTime).getTime());
 };
 
 export const getEvents = (): ClubEvent[] => {

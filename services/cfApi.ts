@@ -233,6 +233,144 @@ export const fetchMultipleCFSolveStats = async (handles: string[]): Promise<CFSo
   return results.filter((r): r is CFSolveStats => Boolean(r));
 };
 
+export interface VJudgeStandingsRow {
+  rank: number;
+  handle: string;
+  solved: number;
+  penalty: number;
+}
+
+const VJUDGE_RANK_CACHE_KEY = 'vjudge_rank_cache_v1';
+const VJUDGE_RANK_CACHE_TTL_MS = 10 * 60 * 1000;
+
+type VJudgeRankCacheEntry = {
+  ts: number;
+  rows: VJudgeStandingsRow[];
+};
+
+const parseVJudgeContestId = (contestLink: string): string | null => {
+  const match = contestLink.match(/contest\/(\d+)/i);
+  return match?.[1] || null;
+};
+
+const readVJudgeRankCache = (): Record<string, VJudgeRankCacheEntry> => {
+  try {
+    const raw = localStorage.getItem(VJUDGE_RANK_CACHE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, VJudgeRankCacheEntry>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+};
+
+const writeVJudgeRankCache = (cache: Record<string, VJudgeRankCacheEntry>) => {
+  try {
+    localStorage.setItem(VJUDGE_RANK_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // ignore storage errors
+  }
+};
+
+const getCachedVJudgeRank = (contestId: string): VJudgeStandingsRow[] | null => {
+  const cache = readVJudgeRankCache();
+  const entry = cache[contestId];
+  if (!entry) return null;
+  if (Date.now() - entry.ts > VJUDGE_RANK_CACHE_TTL_MS) return null;
+  return entry.rows;
+};
+
+const setCachedVJudgeRank = (contestId: string, rows: VJudgeStandingsRow[]) => {
+  const cache = readVJudgeRankCache();
+  cache[contestId] = { ts: Date.now(), rows };
+  writeVJudgeRankCache(cache);
+};
+
+const toNumber = (value: unknown): number => {
+  const num = Number(value);
+  return Number.isFinite(num) ? num : 0;
+};
+
+const parseVJudgeRows = (
+  payload: unknown,
+  allowedHandles: Set<string>
+): VJudgeStandingsRow[] => {
+  const normalize = (h: string) => h.trim().toLowerCase();
+
+  const maybeRows =
+    (payload as { rows?: unknown[] })?.rows ||
+    (payload as { data?: { rows?: unknown[] } })?.data?.rows ||
+    (payload as { data?: unknown[] })?.data ||
+    (payload as { ranklist?: unknown[] })?.ranklist ||
+    [];
+
+  if (!Array.isArray(maybeRows)) return [];
+
+  const parsed: VJudgeStandingsRow[] = [];
+
+  for (const row of maybeRows) {
+    if (!row || typeof row !== 'object') continue;
+
+    const obj = row as Record<string, unknown>;
+    const handleRaw =
+      String(
+        obj.username ??
+        obj.userName ??
+        obj.handle ??
+        (obj.user as Record<string, unknown> | undefined)?.username ??
+        ''
+      ).trim();
+    if (!handleRaw) continue;
+
+    const normalized = normalize(handleRaw);
+    if (allowedHandles.size > 0 && !allowedHandles.has(normalized)) continue;
+
+    parsed.push({
+      rank: toNumber(obj.rank),
+      handle: handleRaw,
+      solved: toNumber(obj.solved ?? obj.ac ?? obj.accepted),
+      penalty: toNumber(obj.penalty ?? obj.time)
+    });
+  }
+
+  return parsed
+    .filter((r) => r.handle)
+    .sort((a, b) => (a.rank - b.rank) || (b.solved - a.solved) || (a.penalty - b.penalty))
+    .map((r, idx) => ({ ...r, rank: r.rank > 0 ? r.rank : idx + 1 }));
+};
+
+export const fetchVJudgeContestStandings = async (
+  contestLink: string,
+  handles: string[]
+): Promise<VJudgeStandingsRow[]> => {
+  const contestId = parseVJudgeContestId(contestLink);
+  if (!contestId) return [];
+
+  const allowedHandles = new Set(handles.map((h) => h.trim().toLowerCase()).filter(Boolean));
+  const endpoints = [
+    `${VJUDGE_PROXY_BASE}/contest/rank/single/${contestId}`,
+    `${VJUDGE_PROXY_BASE}/contest/rank/single/${contestId}?pageSize=500`,
+    `${VJUDGE_PROXY_BASE}/contest/rank/single/${contestId}?onlyMain=1`
+  ];
+
+  for (const endpoint of endpoints) {
+    try {
+      const response = await fetch(endpoint, { cache: 'no-store' });
+      if (!response.ok) continue;
+      const data = await response.json();
+      const rows = parseVJudgeRows(data, allowedHandles);
+      if (rows.length > 0) {
+        setCachedVJudgeRank(contestId, rows);
+        return rows;
+      }
+    } catch (error) {
+      console.error(`Failed to fetch VJudge standings for contest ${contestId}:`, error);
+    }
+  }
+
+  return getCachedVJudgeRank(contestId) || [];
+};
+
 export type VJudgeValidationResult = 'exists' | 'not_found' | 'unverifiable';
 
 export const checkVJudgeHandleExists = async (handle: string): Promise<VJudgeValidationResult> => {
