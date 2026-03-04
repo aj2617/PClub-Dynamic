@@ -302,6 +302,8 @@ const PerformanceCharts: React.FC<ChartsProps> = ({ members }) => {
                 <Tooltip
                   cursor={false}
                   content={<WeeklyTooltip />}
+                  position={{ x: Math.max(8, width - 180), y: 8 }}
+                  wrapperStyle={{ pointerEvents: 'none', zIndex: 20 }}
                 />
                 <Bar dataKey="solved" radius={[8, 8, 0, 0]} fill="url(#weeklySolvedGradient)">
                   <LabelList dataKey="solved" position="top" fill="#a7f3d0" fontSize={11} />
