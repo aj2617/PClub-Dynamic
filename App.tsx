@@ -493,7 +493,6 @@ const CodeforcesRankingsPage = () => {
                   <th className="px-6 py-4">Handle</th>
                   <th className="px-6 py-4">Current Rating</th>
                   <th className="px-6 py-4">Max Rating</th>
-                  <th className="px-6 py-4">Solved (7d)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800">
@@ -503,7 +502,6 @@ const CodeforcesRankingsPage = () => {
                     <td className="px-6 py-4 font-mono text-emerald-400">{member.cfHandle}</td>
                     <td className="px-6 py-4 text-slate-300 font-bold">{member.rating}</td>
                     <td className="px-6 py-4 text-slate-400">{member.maxRating}</td>
-                    <td className="px-6 py-4 text-amber-300 font-bold">{member.solvedThisWeek}</td>
                   </tr>
                 ))}
               </tbody>
