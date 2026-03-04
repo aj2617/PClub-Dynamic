@@ -536,14 +536,9 @@ const VJudgeRankingsPage = () => {
           return;
         }
 
-        const memberHandles = getAllMembers()
-          .map((m) => m.vjudgeHandle.trim())
-          .filter(Boolean);
-        const uniqueHandles = [...new Set(memberHandles.map((h) => h.toLowerCase()))];
-
         const boards = await Promise.all(
           archived.map(async (contest): Promise<WeeklyContest> => {
-            const standings = await fetchVJudgeContestStandings(contest.vjudgeLink, uniqueHandles);
+            const standings = await fetchVJudgeContestStandings(contest.vjudgeLink, []);
             return {
               id: contest.id,
               title: contest.title,
