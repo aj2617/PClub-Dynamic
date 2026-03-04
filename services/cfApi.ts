@@ -505,25 +505,81 @@ export const fetchVJudgeContestStandings = async (
   if (!contestId) return [];
 
   const allowedHandles = new Set(handles.map((h) => h.trim().toLowerCase()).filter(Boolean));
-  const endpoints = [
-    `${VJUDGE_PROXY_BASE}/contest/rank/single/${contestId}`,
-    `${VJUDGE_PROXY_BASE}/contest/rank/single/${contestId}?pageSize=500`,
-    `${VJUDGE_PROXY_BASE}/contest/rank/single/${contestId}?onlyMain=1`
+  const endpoints: Array<{
+    url: string;
+    init?: RequestInit;
+  }> = [
+    {
+      url: `${VJUDGE_PROXY_BASE}/contest/rank/single/${contestId}`,
+      init: {
+        headers: {
+          Accept: 'application/json, text/plain, */*'
+        }
+      }
+    },
+    {
+      url: `${VJUDGE_PROXY_BASE}/contest/rank/single/${contestId}?start=0&length=500&onlyMain=1`,
+      init: {
+        headers: {
+          Accept: 'application/json, text/plain, */*'
+        }
+      }
+    },
+    {
+      url: `${VJUDGE_PROXY_BASE}/contest/rank/single/${contestId}`,
+      init: {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json, text/plain, */*',
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: new URLSearchParams({
+          start: '0',
+          length: '500',
+          onlyMain: '1'
+        }).toString()
+      }
+    },
+    {
+      url: `${VJUDGE_PROXY_BASE}/contest/rank/single/${contestId}`,
+      init: {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json, text/plain, */*',
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'X-Requested-With': 'XMLHttpRequest'
+        },
+        body: new URLSearchParams({
+          start: '0',
+          length: '500',
+          showUnofficial: 'true'
+        }).toString()
+      }
+    }
   ];
+
+  const tryParseJson = (raw: string): unknown | null => {
+    const cleaned = raw.replace(/^\)\]\}',?\s*/, '').trim();
+    if (!cleaned) return null;
+    try {
+      return JSON.parse(cleaned) as unknown;
+    } catch {
+      return null;
+    }
+  };
 
   for (const endpoint of endpoints) {
     try {
-      const response = await fetch(endpoint, { cache: 'no-store' });
+      const response = await fetch(endpoint.url, {
+        cache: 'no-store',
+        ...(endpoint.init || {})
+      });
       if (!response.ok) continue;
       const raw = await response.text();
       let rows: VJudgeStandingsRow[] = [];
-
-      try {
-        const data = JSON.parse(raw) as unknown;
-        rows = parseVJudgeRows(data, allowedHandles);
-      } catch {
-        rows = parseVJudgeRowsFromHtml(raw, allowedHandles);
-      }
+      const json = tryParseJson(raw);
+      rows = json ? parseVJudgeRows(json, allowedHandles) : parseVJudgeRowsFromHtml(raw, allowedHandles);
 
       if (rows.length > 0) {
         setCachedVJudgeRank(contestId, rows);
