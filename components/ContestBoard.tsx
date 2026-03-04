@@ -1,4 +1,4 @@
-import React from 'react';
+﻿import React from 'react';
 import { WeeklyContest } from '../types';
 
 interface ContestBoardProps {
@@ -11,7 +11,7 @@ const ContestBoard: React.FC<ContestBoardProps> = ({ contest }) => {
       <div className="bg-slate-800 p-4 border-b border-slate-700 flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
         <div>
           <h2 className="text-lg sm:text-xl font-bold text-emerald-400">{contest.title}</h2>
-          <p className="text-xs text-slate-400 uppercase tracking-widest">{contest.platform} � {contest.date}</p>
+          <p className="text-xs text-slate-400 uppercase tracking-widest">{contest.platform} • {contest.date}</p>
         </div>
         <div className="flex items-center gap-2">
           {contest.contestLink && (
@@ -44,7 +44,7 @@ const ContestBoard: React.FC<ContestBoardProps> = ({ contest }) => {
             {contest.results.length === 0 ? (
               <tr>
                 <td colSpan={5} className="px-4 sm:px-6 py-8 text-center text-slate-500 text-sm">
-                  Leaderboard not available yet for club handles in this contest.
+                  Leaderboard data is not available for this contest yet.
                 </td>
               </tr>
             ) : (

@@ -374,10 +374,27 @@ const parseVJudgeRows = (
   allowedHandles: Set<string>
 ): VJudgeStandingsRow[] => {
   const normalize = (h: string) => h.trim().toLowerCase();
+  const resolveHandle = (value: unknown): string => {
+    if (typeof value === 'string') return value.trim();
+    if (!value || typeof value !== 'object') return '';
+    const obj = value as Record<string, unknown>;
+    return String(
+      obj.username ??
+      obj.userName ??
+      obj.handle ??
+      obj.nickname ??
+      obj.name ??
+      obj.uid ??
+      ''
+    ).trim();
+  };
 
   const maybeRows =
     (payload as { rows?: unknown[] })?.rows ||
     (payload as { data?: { rows?: unknown[] } })?.data?.rows ||
+    (payload as { result?: { rows?: unknown[] } })?.result?.rows ||
+    (payload as { aaData?: unknown[] })?.aaData ||
+    (payload as { data?: { aaData?: unknown[] } })?.data?.aaData ||
     (payload as { data?: unknown[] })?.data ||
     (payload as { ranklist?: unknown[] })?.ranklist ||
     [];
@@ -389,30 +406,93 @@ const parseVJudgeRows = (
   for (const row of maybeRows) {
     if (!row || typeof row !== 'object') continue;
 
-    const obj = row as Record<string, unknown>;
-    const handleRaw =
-      String(
+    let handleRaw = '';
+    let rank = 0;
+    let solved = 0;
+    let penalty = 0;
+
+    if (Array.isArray(row)) {
+      handleRaw = resolveHandle(row[1] ?? row[0]);
+      rank = toNumber(row[0]);
+      solved = toNumber(row[2] ?? row[3] ?? row[4]);
+      penalty = toNumber(row[3] ?? row[4] ?? row[5]);
+
+      if (!rank || !solved || !penalty) {
+        const numericValues = row
+          .map((v) => toNumber(v))
+          .filter((n) => Number.isFinite(n) && n > 0);
+        if (!rank && numericValues.length > 0) rank = numericValues[0];
+        if (!solved && numericValues.length > 1) solved = numericValues[1];
+        if (!penalty && numericValues.length > 2) penalty = numericValues[2];
+      }
+    } else {
+      const obj = row as Record<string, unknown>;
+      handleRaw = resolveHandle(
         obj.username ??
         obj.userName ??
         obj.handle ??
-        (obj.user as Record<string, unknown> | undefined)?.username ??
-        ''
-      ).trim();
+        obj.nickname ??
+        obj.member ??
+        obj.user ??
+        obj.participant ??
+        obj.name
+      );
+      rank = toNumber(obj.rank ?? obj.rk ?? obj.place);
+      solved = toNumber(obj.solved ?? obj.ac ?? obj.accepted ?? obj.solvedCount ?? obj.acCount);
+      penalty = toNumber(obj.penalty ?? obj.time ?? obj.timeUsed ?? obj.penaltyTime);
+    }
+
     if (!handleRaw) continue;
 
     const normalized = normalize(handleRaw);
     if (allowedHandles.size > 0 && !allowedHandles.has(normalized)) continue;
 
     parsed.push({
-      rank: toNumber(obj.rank),
+      rank,
       handle: handleRaw,
-      solved: toNumber(obj.solved ?? obj.ac ?? obj.accepted),
-      penalty: toNumber(obj.penalty ?? obj.time)
+      solved,
+      penalty
     });
   }
 
   return parsed
     .filter((r) => r.handle)
+    .sort((a, b) => (a.rank - b.rank) || (b.solved - a.solved) || (a.penalty - b.penalty))
+    .map((r, idx) => ({ ...r, rank: r.rank > 0 ? r.rank : idx + 1 }));
+};
+
+const parseVJudgeRowsFromHtml = (
+  html: string,
+  allowedHandles: Set<string>
+): VJudgeStandingsRow[] => {
+  const rows: VJudgeStandingsRow[] = [];
+  const normalize = (h: string) => h.trim().toLowerCase();
+
+  const rowRegex = /<tr[^>]*>([\s\S]*?)<\/tr>/gi;
+  let rowMatch: RegExpExecArray | null;
+  while ((rowMatch = rowRegex.exec(html)) !== null) {
+    const rowHtml = rowMatch[1];
+    const handleMatch =
+      rowHtml.match(/\/user\/([A-Za-z0-9_.-]+)/i) ||
+      rowHtml.match(/>([A-Za-z0-9_.-]{2,})<\/a>/i);
+    if (!handleMatch) continue;
+
+    const handle = handleMatch[1];
+    if (!handle) continue;
+    const normalized = normalize(handle);
+    if (allowedHandles.size > 0 && !allowedHandles.has(normalized)) continue;
+
+    const numbers = [...rowHtml.matchAll(/>(\d+)</g)].map((m) => Number(m[1]));
+    if (numbers.length < 2) continue;
+
+    const rank = Number.isFinite(numbers[0]) ? numbers[0] : rows.length + 1;
+    const solved = Number.isFinite(numbers[1]) ? numbers[1] : 0;
+    const penalty = Number.isFinite(numbers[2]) ? numbers[2] : 0;
+
+    rows.push({ rank, handle, solved, penalty });
+  }
+
+  return rows
     .sort((a, b) => (a.rank - b.rank) || (b.solved - a.solved) || (a.penalty - b.penalty))
     .map((r, idx) => ({ ...r, rank: r.rank > 0 ? r.rank : idx + 1 }));
 };
@@ -435,8 +515,16 @@ export const fetchVJudgeContestStandings = async (
     try {
       const response = await fetch(endpoint, { cache: 'no-store' });
       if (!response.ok) continue;
-      const data = await response.json();
-      const rows = parseVJudgeRows(data, allowedHandles);
+      const raw = await response.text();
+      let rows: VJudgeStandingsRow[] = [];
+
+      try {
+        const data = JSON.parse(raw) as unknown;
+        rows = parseVJudgeRows(data, allowedHandles);
+      } catch {
+        rows = parseVJudgeRowsFromHtml(raw, allowedHandles);
+      }
+
       if (rows.length > 0) {
         setCachedVJudgeRank(contestId, rows);
         return rows;
