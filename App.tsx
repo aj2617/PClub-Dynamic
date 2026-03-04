@@ -1,5 +1,5 @@
 
-import React, { lazy, Suspense, useState, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, useLocation, useNavigate, Navigate, Outlet } from 'react-router-dom';
 import { weeklyContests } from './services/mockData';
 import { getAchievements, getActiveEvents, getAllMembers, getAnnouncementSettings, getEvents, updateMemberData, getUpcomingContests, isAdminLoggedIn, isSupabaseConfigured, syncLocalFromSupabase } from './services/db';
@@ -27,6 +27,32 @@ const Dashboard: React.FC = () => {
   const CF_CONTEST_CACHE_KEY = 'cf_contest_cache_v1';
   const CF_CONTEST_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
   const CLUB_STORAGE_PREFIX = 'jstu_';
+  const liveMemberOverridesRef = useRef(
+    new Map<string, Pick<Member, 'rating' | 'maxRating' | 'rank' | 'avatar' | 'totalSolved' | 'solvedThisWeek'>>()
+  );
+
+  const dedupeMembersByHandle = (members: Member[]): Member[] => {
+    const byHandle = new Map<string, Member>();
+    for (const member of members) {
+      const key = member.cfHandle.trim().toLowerCase();
+      if (!key) continue;
+      const prev = byHandle.get(key);
+      if (!prev) {
+        byHandle.set(key, member);
+        continue;
+      }
+      byHandle.set(key, {
+        ...prev,
+        rating: Math.max(prev.rating || 0, member.rating || 0),
+        maxRating: Math.max(prev.maxRating || 0, member.maxRating || 0),
+        totalSolved: Math.max(prev.totalSolved || 0, member.totalSolved || 0),
+        solvedThisWeek: Math.max(prev.solvedThisWeek || 0, member.solvedThisWeek || 0),
+        rank: member.rank || prev.rank,
+        avatar: member.avatar || prev.avatar
+      });
+    }
+    return [...byHandle.values()];
+  };
 
   const loadContestCache = (): CFContest[] => {
     try {
@@ -50,7 +76,10 @@ const Dashboard: React.FC = () => {
   };
 
   const refreshLocalSnapshot = () => {
-    const members = getAllMembers();
+    const members = dedupeMembersByHandle(getAllMembers()).map((member) => {
+      const override = liveMemberOverridesRef.current.get(member.cfHandle.trim().toLowerCase());
+      return override ? { ...member, ...override } : member;
+    });
     const upcoming = getUpcomingContests();
     const announcementSettings = getAnnouncementSettings();
     setAllMembers(members);
@@ -90,6 +119,17 @@ const Dashboard: React.FC = () => {
           };
         });
 
+        for (const member of synced) {
+          liveMemberOverridesRef.current.set(member.cfHandle.trim().toLowerCase(), {
+            rating: member.rating,
+            maxRating: member.maxRating,
+            rank: member.rank,
+            avatar: member.avatar,
+            totalSolved: member.totalSolved,
+            solvedThisWeek: member.solvedThisWeek
+          });
+        }
+
         for (let i = 0; i < initialData.length; i += 1) {
           const prev = initialData[i];
           const next = synced[i];
@@ -105,7 +145,7 @@ const Dashboard: React.FC = () => {
           }
         }
 
-        setAllMembers(synced);
+        setAllMembers(dedupeMembersByHandle(synced));
       }
 
       if (contests.length > 0) {
@@ -152,6 +192,22 @@ const Dashboard: React.FC = () => {
 
   useEffect(() => {
     loadAndSyncMembers();
+  }, []);
+
+  useEffect(() => {
+    const intervalId = window.setInterval(() => {
+      void loadAndSyncMembers();
+    }, 60000);
+
+    const onFocus = () => {
+      void loadAndSyncMembers();
+    };
+
+    window.addEventListener('focus', onFocus);
+    return () => {
+      window.clearInterval(intervalId);
+      window.removeEventListener('focus', onFocus);
+    };
   }, []);
 
   useEffect(() => {
