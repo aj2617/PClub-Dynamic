@@ -374,6 +374,14 @@ const parseVJudgeRows = (
   allowedHandles: Set<string>
 ): VJudgeStandingsRow[] => {
   const normalize = (h: string) => h.trim().toLowerCase();
+  const ensureObject = (value: unknown): unknown => {
+    if (typeof value !== 'string') return value;
+    try {
+      return JSON.parse(value) as unknown;
+    } catch {
+      return value;
+    }
+  };
   const resolveHandle = (value: unknown): string => {
     if (typeof value === 'string') return value.trim();
     if (!value || typeof value !== 'object') return '';
@@ -389,14 +397,25 @@ const parseVJudgeRows = (
     ).trim();
   };
 
+  const source = ensureObject(payload) as Record<string, unknown>;
+  const dataNode = ensureObject(source?.data) as Record<string, unknown> | unknown[] | undefined;
+  const resultNode = ensureObject(source?.result) as Record<string, unknown> | unknown[] | undefined;
+
   const maybeRows =
-    (payload as { rows?: unknown[] })?.rows ||
-    (payload as { data?: { rows?: unknown[] } })?.data?.rows ||
-    (payload as { result?: { rows?: unknown[] } })?.result?.rows ||
-    (payload as { aaData?: unknown[] })?.aaData ||
-    (payload as { data?: { aaData?: unknown[] } })?.data?.aaData ||
-    (payload as { data?: unknown[] })?.data ||
-    (payload as { ranklist?: unknown[] })?.ranklist ||
+    (source as { rows?: unknown[] })?.rows ||
+    (dataNode as { rows?: unknown[] })?.rows ||
+    (resultNode as { rows?: unknown[] })?.rows ||
+    (source as { aaData?: unknown[] })?.aaData ||
+    (dataNode as { aaData?: unknown[] })?.aaData ||
+    (source as { ranklist?: unknown[] })?.ranklist ||
+    (source as { rankList?: unknown[] })?.rankList ||
+    (dataNode as { ranklist?: unknown[] })?.ranklist ||
+    (dataNode as { rankList?: unknown[] })?.rankList ||
+    (resultNode as { ranklist?: unknown[] })?.ranklist ||
+    (resultNode as { rankList?: unknown[] })?.rankList ||
+    (Array.isArray(dataNode) ? dataNode : undefined) ||
+    (Array.isArray(resultNode) ? resultNode : undefined) ||
+    (Array.isArray(source?.data) ? (source.data as unknown[]) : undefined) ||
     [];
 
   if (!Array.isArray(maybeRows)) return [];
@@ -526,6 +545,22 @@ export const fetchVJudgeContestStandings = async (
       }
     },
     {
+      url: `${VJUDGE_PROXY_BASE}/contest/rank/single/${contestId}?draw=1&start=0&length=500`,
+      init: {
+        headers: {
+          Accept: 'application/json, text/plain, */*'
+        }
+      }
+    },
+    {
+      url: `${VJUDGE_PROXY_BASE}/contest/rank/single?contestId=${contestId}&draw=1&start=0&length=500`,
+      init: {
+        headers: {
+          Accept: 'application/json, text/plain, */*'
+        }
+      }
+    },
+    {
       url: `${VJUDGE_PROXY_BASE}/contest/rank/single/${contestId}`,
       init: {
         method: 'POST',
@@ -535,6 +570,7 @@ export const fetchVJudgeContestStandings = async (
           'X-Requested-With': 'XMLHttpRequest'
         },
         body: new URLSearchParams({
+          draw: '1',
           start: '0',
           length: '500',
           onlyMain: '1'
@@ -551,6 +587,7 @@ export const fetchVJudgeContestStandings = async (
           'X-Requested-With': 'XMLHttpRequest'
         },
         body: new URLSearchParams({
+          draw: '1',
           start: '0',
           length: '500',
           showUnofficial: 'true'
@@ -573,6 +610,7 @@ export const fetchVJudgeContestStandings = async (
     try {
       const response = await fetch(endpoint.url, {
         cache: 'no-store',
+        credentials: 'omit',
         ...(endpoint.init || {})
       });
       if (!response.ok) continue;
