@@ -2,7 +2,12 @@ node_modules/
 dist/
 .vite/
 .env.local
+.env
 *.log
+*.db
+*.db-shm
+*.db-wal
+data/
 .DS_Store
 Thumbs.db
 desktop.ini

@@ -1,4 +1,4 @@
-#Live experience of this project:
+# Live experience of this project:
 
 https://programming-club-jstu.netlify.app/
 
@@ -12,38 +12,58 @@ https://programming-club-jstu.netlify.app/
 2. Run the app:
    `npm run dev`
 
-## Supabase Setup (Database)
+## Database
 
-This app now supports Supabase as a shared cloud database.
-If Supabase env vars are missing, it automatically falls back to localStorage.
+This app now uses a built-in SQLite database served by `server.mjs`.
 
-1. Create a Supabase project.
-2. Open Supabase SQL Editor and run `supabase_schema.sql`.
-3. Create at least one Supabase Auth user (Email/Password) for admin login.
-4. Add that user to `public.admin_users`:
-   `insert into public.admin_users (user_id) values ('<auth_user_uuid>');`
-5. Create `.env.local` and add:
-   - `VITE_SUPABASE_URL=...`
-   - `VITE_SUPABASE_ANON_KEY=...`
-6. Restart the dev server (`npm run dev`).
+What is stored in SQLite:
+- approved members
+- pending member requests
+- approved contest reminders
+- pending contest requests
+- achievements
+- events
+- announcement settings
+- admin password hash
 
-### Important security note
-
-The provided `supabase_schema.sql` is production-oriented:
-- Public read: approved members, upcoming contests, achievements
-- Public write: pending member/contest submission only
-- Admin-only write/moderation: approvals, removals, achievements management, settings
-
-If you customize policies, preserve these access boundaries.
+The database file path is controlled by `SQLITE_DB_PATH`.
+Default local path: `./data/club.db`
 
 ## Deploy Readiness Checklist
 
 1. `npm run check` passes.
-2. `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set in hosting environment.
-3. Supabase schema (`supabase_schema.sql`) is applied.
-4. At least one admin auth user exists and is inserted into `public.admin_users`.
-5. Verify admin login on `/admin` with Supabase email/password.
-6. If deploying on Netlify, keep `netlify.toml` in the repo root (includes SPA fallback + API proxy redirects).
+2. `ADMIN_PASSWORD` is set in Railway.
+3. `SQLITE_DB_PATH` points to a persistent Railway volume path.
+4. Verify admin login on `/admin` with the configured password.
+5. Railway has a volume mounted so the SQLite file survives redeploys/restarts.
+
+## Deploy On Railway
+
+This repo is now set up to deploy directly on Railway.
+
+What was added for Railway:
+- `server.mjs` serves the Vite `dist/` build
+- `server.mjs` also exposes the app API and stores data in SQLite
+- SPA routes fall back to `index.html`
+- `/api/cf/*` proxies to `https://codeforces.com/api/*`
+- `/api/vjudge/*` proxies to `https://vjudge.net/*`
+- `railway.json` defines the build and start commands
+
+Railway setup:
+
+1. Create a new Railway project from this GitHub repo.
+2. Add a Railway volume and mount it, for example at `/data`.
+3. Add environment variables:
+   - `ADMIN_PASSWORD=your-secure-password`
+   - `SQLITE_DB_PATH=/data/club.db`
+4. Deploy.
+
+Railway will use:
+- Build command: `npm ci && npm run build`
+- Start command: `npm run start`
+
+If you redeploy later, pushing new commits is enough. Railway will rebuild and restart automatically.
+Your data will persist as long as `SQLITE_DB_PATH` points at the mounted volume.
 
 ## Notes / Fixes
 
@@ -52,5 +72,6 @@ The Codeforces API does not reliably allow browser cross-origin requests.
 This project calls Codeforces through a same-origin proxy route:
 
 - **Dev (localhost):** Vite proxies `/api/cf/*` -> `https://codeforces.com/api/*`
+- **Railway (production):** `server.mjs` proxies `/api/cf/*` -> `https://codeforces.com/api/*`
 
 So your frontend calls look like: `/api/cf/user.info?handles=tourist`.

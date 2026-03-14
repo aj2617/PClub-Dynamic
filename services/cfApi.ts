@@ -7,7 +7,7 @@ import { CFContest, CFStandingsRow } from '../types';
  * So the app calls Codeforces via a same-origin proxy route.
  *
  * - Development (Vite): vite.config.ts proxies /api/cf -> https://codeforces.com/api
- * - Production (Netlify): netlify.toml redirects /api/cf/* -> https://codeforces.com/api/:splat (status 200)
+ * - Production (Railway): server.mjs proxies /api/cf/* -> https://codeforces.com/api/*
  */
 
 const CF_PROXY_BASE = '/api/cf';

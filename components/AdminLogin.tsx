@@ -1,14 +1,12 @@
 
 import React, { useState } from 'react';
-import { setAdminLoggedIn, getAdminPassword, isSupabaseConfigured, signInAdminWithSupabase } from '../services/db';
+import { loginAdmin } from '../services/db';
 
 interface AdminLoginProps {
   onLogin: () => void;
 }
 
 const AdminLogin: React.FC<AdminLoginProps> = ({ onLogin }) => {
-  const useSupabaseAuth = isSupabaseConfigured();
-  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
 
@@ -16,29 +14,12 @@ const AdminLogin: React.FC<AdminLoginProps> = ({ onLogin }) => {
     e.preventDefault();
     setError('');
 
-    if (useSupabaseAuth) {
-      if (!email || !password) {
-        setError('Email and password are required.');
-        return;
-      }
-
-      const ok = await signInAdminWithSupabase(email.trim(), password);
-      if (ok) {
-        onLogin();
-      } else {
-        setError('Invalid admin email or password.');
-      }
-      return;
+    const ok = await loginAdmin(password);
+    if (ok) {
+      onLogin();
+    } else {
+      setError('Invalid admin password.');
     }
-
-    const currentPassword = getAdminPassword();
-    if (password !== currentPassword) {
-      setError('Invalid Administrative Credentials');
-      return;
-    }
-
-    setAdminLoggedIn(true);
-    onLogin();
   };
 
   return (
@@ -51,29 +32,15 @@ const AdminLogin: React.FC<AdminLoginProps> = ({ onLogin }) => {
             </svg>
           </div>
           <h2 className="text-2xl font-black text-white">Admin Portal</h2>
-          <p className="text-slate-500 text-sm mt-2">Enter club management password</p>
+          <p className="text-slate-500 text-sm mt-2">Enter the Railway admin password</p>
         </div>
 
         <form onSubmit={handleLogin} className="space-y-6">
-          {useSupabaseAuth && (
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-slate-500 uppercase tracking-widest block">Admin Email</label>
-              <input
-                type="email"
-                autoFocus
-                autoComplete="username"
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white focus:border-red-500 outline-none transition-all"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </div>
-          )}
-
           <div className="space-y-2">
             <label className="text-xs font-bold text-slate-500 uppercase tracking-widest block">Master Password</label>
             <input
               type="password"
-              autoFocus={!useSupabaseAuth}
+              autoFocus
               autoComplete="current-password"
               className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-white focus:border-red-500 outline-none transition-all text-center"
               value={password}

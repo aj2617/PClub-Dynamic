@@ -1,7 +1,7 @@
 
 import React, { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { BrowserRouter as Router, Routes, Route, Link, useLocation, useNavigate, Navigate, Outlet } from 'react-router-dom';
-import { getAchievements, getActiveEvents, getAllMembers, getAnnouncementSettings, getArchivedContests, getEvents, updateMemberData, getUpcomingContests, isAdminLoggedIn, isSupabaseConfigured, syncLocalFromSupabase } from './services/db';
+import { getAchievements, getActiveEvents, getAllMembers, getAnnouncementSettings, getArchivedContests, getEvents, updateMemberData, getUpcomingContests, isAdminLoggedIn, syncLocalFromSupabase } from './services/db';
 import { Achievement, ClubEvent, Member, WeeklyContest, CFContest, CFStandingsRow, UpcomingContest } from './types';
 import { fetchMultipleCFUserInfo, fetchContestList, fetchContestStandings, fetchMultipleCFSolveStats, fetchVJudgeContestStandings } from './services/cfApi';
 import MemberCard from './components/MemberCard';
@@ -973,8 +973,6 @@ const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!isSupabaseConfigured()) return;
-
     let syncing = false;
     const runSync = async () => {
       if (syncing) return;

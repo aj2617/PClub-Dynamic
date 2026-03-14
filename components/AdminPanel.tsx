@@ -1,10 +1,9 @@
 
 import React, { useState, useEffect } from 'react';
-import { addAchievement, addEvent, approveMember, approveUpcomingContest, getAchievements, getAllMembers, getEvents, getPendingMembers, getPendingUpcomingContests, getUpcomingContests, getAnnouncementSettings, isSupabaseConfigured, rejectMember, rejectUpcomingContest, removeAchievement, removeEvent, removeMember, removeUpcomingContest, syncLocalFromSupabase, updateAchievement, updateAdminPassword, updateAnnouncementSettings, updateEvent } from '../services/db';
+import { addAchievement, addEvent, approveMember, approveUpcomingContest, getAchievements, getAllMembers, getEvents, getPendingMembers, getPendingUpcomingContests, getUpcomingContests, getAnnouncementSettings, rejectMember, rejectUpcomingContest, removeAchievement, removeEvent, removeMember, removeUpcomingContest, syncLocalFromSupabase, updateAchievement, updateAdminPassword, updateAnnouncementSettings, updateEvent } from '../services/db';
 import { Achievement, AchievementPlatform, ClubEvent, Member, UpcomingContest } from '../types';
 
 const AdminPanel: React.FC = () => {
-  const useSupabaseAuth = isSupabaseConfigured();
   const [members, setMembers] = useState<Member[]>([]);
   const [pendingMembers, setPendingMembers] = useState<Member[]>([]);
   const [contests, setContests] = useState<UpcomingContest[]>([]);
@@ -54,11 +53,9 @@ const AdminPanel: React.FC = () => {
     const refreshData = async (showLoader: boolean) => {
       if (showLoader && isMounted) setIsRefreshing(true);
       try {
-        if (useSupabaseAuth) {
-          const ok = await syncLocalFromSupabase();
-          if (isMounted) {
-            setSyncError(ok ? '' : 'Auto-sync failed. Check admin auth/session and refresh.');
-          }
+        const ok = await syncLocalFromSupabase();
+        if (isMounted) {
+          setSyncError(ok ? '' : 'Auto-sync failed. Check admin auth/session and refresh.');
         }
         if (isMounted) loadData();
       } finally {
@@ -67,12 +64,6 @@ const AdminPanel: React.FC = () => {
     };
 
     void refreshData(true);
-
-    if (!useSupabaseAuth) {
-      return () => {
-        isMounted = false;
-      };
-    }
 
     const intervalId = window.setInterval(() => {
       void refreshData(false);
@@ -97,57 +88,57 @@ const AdminPanel: React.FC = () => {
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [useSupabaseAuth]);
+  }, []);
 
-  const handleDeleteMember = (id: string, name: string) => {
+  const handleDeleteMember = async (id: string, name: string) => {
     if (window.confirm(`Are you sure you want to remove ${name} from the club directory?`)) {
-      removeMember(id);
+      await removeMember(id);
       loadData();
     }
   };
 
-  const handleApproveMember = (id: string, name: string) => {
+  const handleApproveMember = async (id: string, name: string) => {
     if (window.confirm(`Approve ${name}'s join request?`)) {
-      approveMember(id);
+      await approveMember(id);
       loadData();
     }
   };
 
-  const handleRejectMember = (id: string, name: string) => {
+  const handleRejectMember = async (id: string, name: string) => {
     if (window.confirm(`Reject ${name}'s join request?`)) {
-      rejectMember(id);
+      await rejectMember(id);
       loadData();
     }
   };
 
-  const handleDeleteContest = (id: string, title: string) => {
+  const handleDeleteContest = async (id: string, title: string) => {
     if (window.confirm(`Cancel and remove reminder for: ${title}?`)) {
-      removeUpcomingContest(id);
+      await removeUpcomingContest(id);
       loadData();
     }
   };
 
-  const handleApproveContest = (id: string, title: string) => {
+  const handleApproveContest = async (id: string, title: string) => {
     if (window.confirm(`Approve contest reminder: ${title}?`)) {
-      approveUpcomingContest(id);
+      await approveUpcomingContest(id);
       loadData();
     }
   };
 
-  const handleRejectContest = (id: string, title: string) => {
+  const handleRejectContest = async (id: string, title: string) => {
     if (window.confirm(`Reject contest reminder: ${title}?`)) {
-      rejectUpcomingContest(id);
+      await rejectUpcomingContest(id);
       loadData();
     }
   };
 
-  const handleUpdatePassword = (e: React.FormEvent) => {
+  const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPassword || newPassword !== confirmPassword) {
       setPwdMsg({ text: 'Passwords do not match or are empty.', type: 'error' });
       return;
     }
-    updateAdminPassword(newPassword);
+    await updateAdminPassword(newPassword);
     setPwdMsg({ text: 'Password updated successfully!', type: 'success' });
     setNewPassword('');
     setConfirmPassword('');
@@ -167,7 +158,7 @@ const AdminPanel: React.FC = () => {
     setEditingAchievementId(null);
   };
 
-  const handleAddAchievement = (e: React.FormEvent) => {
+  const handleAddAchievement = async (e: React.FormEvent) => {
     e.preventDefault();
     const rank = Number(position);
     const participants = Number(totalParticipants);
@@ -193,14 +184,14 @@ const AdminPanel: React.FC = () => {
     };
 
     if (editingAchievementId) {
-      const updated = updateAchievement(editingAchievementId, achievementData);
+      const updated = await updateAchievement(editingAchievementId, achievementData);
       if (!updated) {
         setAchievementMsg({ text: 'Could not update achievement. Please refresh and try again.', type: 'error' });
         return;
       }
       setAchievementMsg({ text: 'Achievement updated successfully.', type: 'success' });
     } else {
-      addAchievement(achievementData);
+      await addAchievement(achievementData);
       setAchievementMsg({ text: 'Achievement added successfully.', type: 'success' });
     }
 
@@ -222,20 +213,20 @@ const AdminPanel: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleDeleteAchievement = (id: string, team: string, contest: string) => {
+  const handleDeleteAchievement = async (id: string, team: string, contest: string) => {
     if (window.confirm(`Delete achievement for ${team} at ${contest}?`)) {
-      removeAchievement(id);
+      await removeAchievement(id);
       loadData();
     }
   };
 
-  const handleSaveAnnouncement = (e: React.FormEvent) => {
+  const handleSaveAnnouncement = async (e: React.FormEvent) => {
     e.preventDefault();
     if (announcementEnabled && !announcementMessage.trim()) {
       setAnnouncementMsg({ text: 'Please write an announcement message before enabling it.', type: 'error' });
       return;
     }
-    updateAnnouncementSettings(announcementEnabled, announcementMessage.trim());
+    await updateAnnouncementSettings(announcementEnabled, announcementMessage.trim());
     setAnnouncementMsg({ text: 'Announcement updated successfully.', type: 'success' });
   };
 
@@ -247,7 +238,7 @@ const AdminPanel: React.FC = () => {
     setEditingEventId(null);
   };
 
-  const handleSaveEvent = (e: React.FormEvent) => {
+  const handleSaveEvent = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!eventTitle.trim() || !eventContent.trim() || !eventLink.trim()) {
       setEventMsg({ text: 'Please fill in title, content, and contest link.', type: 'error' });
@@ -269,14 +260,14 @@ const AdminPanel: React.FC = () => {
     };
 
     if (editingEventId) {
-      const updated = updateEvent(editingEventId, eventData);
+      const updated = await updateEvent(editingEventId, eventData);
       if (!updated) {
         setEventMsg({ text: 'Could not update event. Please refresh and try again.', type: 'error' });
         return;
       }
       setEventMsg({ text: 'Event updated successfully.', type: 'success' });
     } else {
-      addEvent(eventData);
+      await addEvent(eventData);
       setEventMsg({ text: 'Event created successfully.', type: 'success' });
     }
 
@@ -295,15 +286,15 @@ const AdminPanel: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleDeleteEvent = (id: string, title: string) => {
+  const handleDeleteEvent = async (id: string, title: string) => {
     if (window.confirm(`Delete event: ${title}?`)) {
-      removeEvent(id);
+      await removeEvent(id);
       loadData();
     }
   };
 
-  const handleToggleEventStatus = (event: ClubEvent) => {
-    const updated = updateEvent(event.id, {
+  const handleToggleEventStatus = async (event: ClubEvent) => {
+    const updated = await updateEvent(event.id, {
       title: event.title,
       content: event.content,
       contestLink: event.contestLink,
@@ -327,26 +318,24 @@ const AdminPanel: React.FC = () => {
           <p className="text-slate-500 text-sm">Administrative oversight and maintenance</p>
         </div>
         <div className="flex bg-slate-900 p-1 rounded-xl border border-slate-800 flex-wrap gap-1">
-          {useSupabaseAuth && (
-            <button
-              type="button"
-              onClick={() => {
-                void (async () => {
-                  setIsRefreshing(true);
-                  try {
-                    const ok = await syncLocalFromSupabase();
-                    setSyncError(ok ? '' : 'Sync failed. Check admin auth/session.');
-                    loadData();
-                  } finally {
-                    setIsRefreshing(false);
-                  }
-                })();
-              }}
-              className="px-4 md:px-6 py-2 rounded-lg text-xs md:text-sm font-bold transition-all text-slate-300 hover:text-white border border-slate-700"
-            >
-              {isRefreshing ? 'Syncing...' : 'Refresh'}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              void (async () => {
+                setIsRefreshing(true);
+                try {
+                  const ok = await syncLocalFromSupabase();
+                  setSyncError(ok ? '' : 'Sync failed. Check admin auth/session.');
+                  loadData();
+                } finally {
+                  setIsRefreshing(false);
+                }
+              })();
+            }}
+            className="px-4 md:px-6 py-2 rounded-lg text-xs md:text-sm font-bold transition-all text-slate-300 hover:text-white border border-slate-700"
+          >
+            {isRefreshing ? 'Syncing...' : 'Refresh'}
+          </button>
           <button 
             onClick={() => setActiveTab('members')}
             className={`px-4 md:px-6 py-2 rounded-lg text-xs md:text-sm font-bold transition-all ${activeTab === 'members' ? 'bg-blue-600 text-white shadow-lg' : 'text-slate-400 hover:text-white'}`}
@@ -410,13 +399,13 @@ const AdminPanel: React.FC = () => {
                     </div>
                     <div className="flex items-center space-x-2">
                       <button
-                        onClick={() => handleApproveMember(member.id, member.name)}
+                        onClick={() => { void handleApproveMember(member.id, member.name); }}
                         className="text-emerald-400 hover:text-emerald-300 text-[10px] font-black uppercase tracking-widest px-4 py-2 bg-emerald-500/10 rounded-lg border border-emerald-500/20 hover:bg-emerald-500/20 transition-all"
                       >
                         Approve
                       </button>
                       <button
-                        onClick={() => handleRejectMember(member.id, member.name)}
+                        onClick={() => { void handleRejectMember(member.id, member.name); }}
                         className="text-red-500 hover:text-red-400 text-[10px] font-black uppercase tracking-widest px-4 py-2 bg-red-500/10 rounded-lg border border-red-500/20 hover:bg-red-500/20 transition-all"
                       >
                         Reject
@@ -459,7 +448,7 @@ const AdminPanel: React.FC = () => {
                       </td>
                       <td className="px-4 md:px-8 py-4 text-right">
                         <button 
-                          onClick={() => handleDeleteMember(member.id, member.name)}
+                          onClick={() => { void handleDeleteMember(member.id, member.name); }}
                           className="text-red-500 hover:text-red-400 text-[10px] font-black uppercase tracking-widest px-4 py-2 bg-red-500/10 rounded-lg border border-red-500/20 hover:bg-red-500/20 transition-all"
                         >
                           Expel
@@ -493,13 +482,13 @@ const AdminPanel: React.FC = () => {
                     </div>
                     <div className="flex items-center space-x-2 mt-4">
                       <button
-                        onClick={() => handleApproveContest(contest.id, contest.title)}
+                        onClick={() => { void handleApproveContest(contest.id, contest.title); }}
                         className="text-emerald-400 hover:text-emerald-300 text-[10px] font-black uppercase tracking-widest px-4 py-2 bg-emerald-500/10 rounded-lg border border-emerald-500/20 hover:bg-emerald-500/20 transition-all"
                       >
                         Approve
                       </button>
                       <button
-                        onClick={() => handleRejectContest(contest.id, contest.title)}
+                        onClick={() => { void handleRejectContest(contest.id, contest.title); }}
                         className="text-red-500 hover:text-red-400 text-[10px] font-black uppercase tracking-widest px-4 py-2 bg-red-500/10 rounded-lg border border-red-500/20 hover:bg-red-500/20 transition-all"
                       >
                         Reject
@@ -523,7 +512,7 @@ const AdminPanel: React.FC = () => {
                   <div className="flex justify-between items-start mb-4">
                     <h3 className="text-white font-bold">{contest.title}</h3>
                     <button 
-                      onClick={() => handleDeleteContest(contest.id, contest.title)}
+                      onClick={() => { void handleDeleteContest(contest.id, contest.title); }}
                       className="text-slate-500 hover:text-red-500 transition-colors"
                     >
                       <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -646,7 +635,7 @@ const AdminPanel: React.FC = () => {
                       </div>
                       <div className="inline-flex items-center gap-2">
                         <button
-                          onClick={() => handleToggleEventStatus(event)}
+                          onClick={() => { void handleToggleEventStatus(event); }}
                           className={`text-[10px] font-black uppercase tracking-widest px-3 py-2 rounded-lg border transition-all ${event.isActive ? 'text-amber-300 hover:text-amber-200 bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/20' : 'text-emerald-300 hover:text-emerald-200 bg-emerald-500/10 border-emerald-500/20 hover:bg-emerald-500/20'}`}
                         >
                           {event.isActive ? 'Mark Finished' : 'Mark Active'}
@@ -658,7 +647,7 @@ const AdminPanel: React.FC = () => {
                           Edit
                         </button>
                         <button
-                          onClick={() => handleDeleteEvent(event.id, event.title)}
+                          onClick={() => { void handleDeleteEvent(event.id, event.title); }}
                           className="text-red-500 hover:text-red-400 text-[10px] font-black uppercase tracking-widest px-3 py-2 bg-red-500/10 rounded-lg border border-red-500/20 hover:bg-red-500/20 transition-all"
                         >
                           Delete
@@ -688,11 +677,6 @@ const AdminPanel: React.FC = () => {
               </div>
             </div>
 
-            {useSupabaseAuth ? (
-              <div className="bg-blue-500/10 border border-blue-500/20 text-blue-300 text-sm rounded-xl p-4">
-                Admin credentials are managed by Supabase Auth. Use the Supabase dashboard to change password.
-              </div>
-            ) : (
             <form onSubmit={handleUpdatePassword} className="space-y-6">
               <div className="space-y-2">
                 <label className="text-xs font-bold text-slate-500 uppercase tracking-widest block">New Password</label>
@@ -728,7 +712,6 @@ const AdminPanel: React.FC = () => {
                 Update Password
               </button>
             </form>
-            )}
           </div>
 
           <div className="bg-slate-900 border border-slate-800 p-8 rounded-3xl shadow-xl">
@@ -961,7 +944,7 @@ const AdminPanel: React.FC = () => {
                               Edit
                             </button>
                             <button
-                              onClick={() => handleDeleteAchievement(achievement.id, achievement.teamName, achievement.contest)}
+                              onClick={() => { void handleDeleteAchievement(achievement.id, achievement.teamName, achievement.contest); }}
                               className="text-red-500 hover:text-red-400 text-[10px] font-black uppercase tracking-widest px-3 py-2 bg-red-500/10 rounded-lg border border-red-500/20 hover:bg-red-500/20 transition-all"
                             >
                               Delete
